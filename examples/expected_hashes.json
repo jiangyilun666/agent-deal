@@ -1,0 +1,10 @@
+{
+  "bad_repo": {
+    "manifest_sha256": "d1274845e34d24c970add34fbda0419d00e0b3f1ae584904e6b617cf7947afbf",
+    "test_report_sha256": "57693c4e052bc2d863e48d73f6ca545d19f9be8ed059616838892009027914ce"
+  },
+  "good_repo": {
+    "manifest_sha256": "d1274845e34d24c970add34fbda0419d00e0b3f1ae584904e6b617cf7947afbf",
+    "test_report_sha256": "9853d9c367cea17e214c4a1bff1d8dcfdb66da0abacf89d5a9d768d0856ee663"
+  }
+}

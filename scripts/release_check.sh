@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# The four-part release gate. Any failure aborts with a non-zero exit code.
+set -eu
+
+cd "$(dirname "$0")/.."
+PY="${PYTHON:-python}"
+
+echo "== pytest (+ coverage >= 95%) =="
+"$PY" -m pytest -q \
+  --cov=agent_deal.machine \
+  --cov=agent_deal.store \
+  --cov=agent_deal.evidence \
+  --cov=agent_deal.ledger \
+  --cov=agent_deal.policies \
+  --cov=agent_deal.engine \
+  --cov=agent_deal.cli \
+  --cov=agent_deal.demo \
+  --cov-fail-under=95
+
+echo
+echo "== ruff =="
+"$PY" -m ruff check .
+
+echo
+echo "== mypy =="
+"$PY" -m mypy src
+
+echo
+echo "== exit-code contract =="
+PYTHON="$PY" bash scripts/check_exit_codes.sh
+
+echo
+echo "Ready to tag 0.1.0"
