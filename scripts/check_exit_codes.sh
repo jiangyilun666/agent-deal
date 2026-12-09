@@ -15,9 +15,12 @@ PY="${PYTHON:-python}"
 export PYTHONPATH="src${PYTHONPATH:+:$PYTHONPATH}"
 NOW="2024-01-01T00:00:00.000000Z"
 ARTIFACT="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+BUYER="did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
+SELLER="did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
 
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+# Native (not MSYS) temp dir: the venv Python cannot open a "/tmp/..." path on Windows.
+TMP="$("$PY" -c 'import tempfile; print(tempfile.mkdtemp(prefix="agent-deal-exit-"))')"
+trap '"$PY" -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" "$TMP"' EXIT
 
 pass=0
 fail=0
@@ -44,9 +47,9 @@ cli() {
 }
 
 propose() {
-  cli "$1" propose --trade-id trd_1 --buyer agent://buyer --seller agent://seller \
-    --amount 12000 --currency USD \
-    --verification-policy "${2:-always.pass:1.0.0}" --arbitration-policy fixed.refund:1.0.0
+  local db="$1"
+  local verification="${2:-always.pass:1.0.0}"
+  cli "$db" propose --trade-id trd_1 --buyer "$BUYER" --seller "$SELLER" --amount 12000 --currency USD --verification-policy "$verification" --arbitration-policy fixed.refund:1.0.0
 }
 
 deliver() {
@@ -61,9 +64,7 @@ DB2="$TMP/guard.db"
 propose "$DB2"
 cli "$DB2" fund --trade-id trd_1 --command-id c2
 deliver "$DB2"
-check_code 2 "guard rejection (cancel without consent)" \
-  "$PY" -m agent_deal --db "$DB2" --clock fake --now "$NOW" --json \
-  cancel --trade-id trd_1 --reason x --command-id c4
+check_code 2 "guard rejection (cancel without consent)" "$PY" -m agent_deal --db "$DB2" --clock fake --now "$NOW" --json cancel --trade-id trd_1 --reason x --command-id c4
 
 # 3: integrity -- tamper an event hash, then audit
 DB3="$TMP/integrity.db"
@@ -71,17 +72,14 @@ propose "$DB3"
 cli "$DB3" fund --trade-id trd_1 --command-id c2
 ZEROS=$(printf '0%.0s' $(seq 1 64))
 "$PY" -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('UPDATE events SET hash=? WHERE seq=1', (sys.argv[2],)); c.commit()" "$DB3" "$ZEROS"
-check_code 3 "integrity (tampered chain)" \
-  "$PY" -m agent_deal --db "$DB3" --clock fake --now "$NOW" --json audit --trade-id trd_1
+check_code 3 "integrity (tampered chain)" "$PY" -m agent_deal --db "$DB3" --clock fake --now "$NOW" --json audit --trade-id trd_1
 
 # 4: idempotency conflict -- same command id, different command
 DB4="$TMP/idem.db"
 propose "$DB4"
 cli "$DB4" fund --trade-id trd_1 --command-id X
 deliver "$DB4"
-check_code 4 "idempotency conflict" \
-  "$PY" -m agent_deal --db "$DB4" --clock fake --now "$NOW" --json \
-  verify --trade-id trd_1 --command-id X
+check_code 4 "idempotency conflict" "$PY" -m agent_deal --db "$DB4" --clock fake --now "$NOW" --json verify --trade-id trd_1 --command-id X
 
 # 5: concurrency -- simulated concurrent write (the condition is environmental,
 #    so it is injected into the real CLI entry point rather than raced).
@@ -122,9 +120,7 @@ sys.exit(main(sys.argv[1:]))
 # 10: unclassified -- an illegal transition (settle before verify)
 DB10="$TMP/unclassified.db"
 propose "$DB10"
-check_code 10 "unclassified (illegal transition)" \
-  "$PY" -m agent_deal --db "$DB10" --clock fake --now "$NOW" --json \
-  settle --trade-id trd_1 --command-id c2
+check_code 10 "unclassified (illegal transition)" "$PY" -m agent_deal --db "$DB10" --clock fake --now "$NOW" --json settle --trade-id trd_1 --command-id c2
 
 echo
 echo "${pass} passed, ${fail} failed (exit code 1 is N/A: no 'incompatible' semantics)"

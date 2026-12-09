@@ -3,7 +3,7 @@
 > 面向 Agent 之间交易的可验证托管与争议解决**状态机**。
 > 它不搬钱、不建链、不养 Agent，只回答一件事：**这笔交易现在处于什么状态、凭什么是这个状态、谁有权让它往前走。**
 
-版本 `0.1.0` · 状态：**P0–P7 已实现**（状态机 / 事件存储 / 证据 / 账本 / 策略 / 引擎 / CLI / demo）
+版本 `0.3.0` · 状态：**V3 基础设施标准版**（Ed25519 / asyncio 微内核 / 策略 DSL / JSON-RPC）
 
 ---
 
@@ -65,7 +65,99 @@
 - 策略层把「验证」和「裁决」做成可插拔协议：`VerificationPredicate` / `Arbiter`，注册表按 `(name, version)` 建键；`infrastructure_error` 把「谓词崩溃」和「交付物不合格」分开。
 - 引擎是唯一写入口：守卫 → 谓词/仲裁者 → 契约校验 → `Ledger`（幂等）→ append 事件（内联 `txn_id`）；`tick` 驱动器把超时合成具体命令。
 - CLI（`python -m agent_deal`）是薄壳：所有写命令委托给引擎，`--json` 输出字节稳定的 envelope，`audit` 做链校验 + 证据校验 + 账本对账。
-- `machine/`、`store/`、`evidence/`、`ledger/`、`policies/`、`engine/`、`cli/`、`demo/` 语句 + 分支覆盖率 **100%**（`pytest --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov-fail-under=95`）。
+- `machine/`、`store/`、`evidence/`、`ledger/`、`policies/`、`engine/`、`cli/`、`demo/` 语句 + 分支覆盖率 **100%**（`pytest --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov=agent_deal.observability --cov=agent_deal.security --cov=agent_deal.sanitizer --cov=agent_deal.watcher --cov=agent_deal.crypto --cov=agent_deal.policy --cov=agent_deal.server --cov=agent_deal.async_kernel --cov-fail-under=95`）。
+
+## 工业级特性（V2）
+
+V2 在核心状态机之上加了六层能力，全部保持零运行时依赖：
+
+### W3C DID 身份
+- `Actor.did` 是强类型 `DID`，不再是裸字符串；支持 `did:key`（严格校验 base58btc multibase + Ed25519 multicodec `0xed01`）与 `did:web`（小写域名 + 路径段）。
+- `Actor(Role.BUYER, DID.parse("did:key:z6Mk..."))`；非法 DID 在构造/解析处即被拒绝。
+- `IdentityProvider` 是扩展点（本仓库做标识符校验，不做 DID 文档解析）。
+
+### OpenTelemetry 导出
+- 每个事件携带 W3C Trace Context 的 `trace_id` / `span_id`，由 command id 确定性派生，所以 replay 仍可逐字节重放（它们参与哈希，篡改可检测）。
+- `OTLPExporter().export(events)` 输出 OTLP-JSON（`resourceSpans → scopeSpans → spans`），可直接喂 Datadog / Jaeger / Collector。
+- 引擎在转账、裁决时开启 span。
+
+### 运行时守护进程
+- `Watcher(engine_factory, interval_seconds=…)` 是 daemon 线程：每 N 秒扫描未终态交易、比对**动态读取**的当前时钟，自动合成 `tick` 命令，闭合运行时循环。
+- 每周期用独立 SQLite 连接（连接不跨线程共享）；单次错误不杀线程，错误进 `last_error` / `on_error`。
+
+### Prompt Injection 防护
+- `sanitizer.scan_delivery()` 在交付哈希被接受**之前**扫描文本特征（"ignore previous instructions"、"system prompt override"、"you must approve" 等）。
+- 命中即拒绝交付，并落一条 `SecurityViolation` **事实事件**（不换状态），事后可审计。
+
+### 可插拔签名
+- `SignatureProvider` 协议；`SoftwareProvider`（HMAC-SHA256，密钥来自注入字典或 `AGENT_DEAL_KEY_*` 环境变量）。
+- `KeyringProvider` 是**系统 Keychain 的 mock**（stdlib 没有跨平台 Keychain API）；硬件信任根（TPM / Secure Enclave）实现同一协议即可接入。
+
+### 红蓝对抗 fuzzing
+- `tests/test_fuzzing.py` 用 Hypothesis 生成随机命令序列，断言：引擎只抛 `AgentDealError`、余额永不为负、`released + refunded <= reserved`、终态一律不可变。
+- `hypothesis` 只是 **dev** 依赖，运行时依赖仍然为零。
+
+> **诚实边界**：DID 只校验标识符（不解析 DID 文档）；OTLP 是 JSON 结构（不是 protobuf/gRPC wire format）；`KeyringProvider` 是 mock，不是硬件信任根；注入扫描是启发式过滤，不是安全边界。详见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
+
+## V3 架构：异步微内核 + 密码学
+
+```mermaid
+flowchart TB
+    Client["Agent SDK / CLI"] --> RPC
+    subgraph Node["TradeNodeServer (asyncio)"]
+        RPC["JSON-RPC 2.0 · /rpc"]
+        Prom["/metrics · Prometheus"]
+        Otlp["/traces · OTLP-JSON"]
+    end
+
+    RPC --> Lock
+    subgraph Kernel["AsyncTradeNode 微内核"]
+        Lock["asyncio.Lock（每笔交易一把）"]
+        Occ["OCC · expected_version"]
+    end
+    Lock --> Occ
+
+    Occ --> Replay
+    subgraph Domain["纯同步领域内核（无 I/O）"]
+        Replay["replay()"]
+        Guards["guards()"]
+    end
+    Replay --> Guards
+
+    Occ --> Store
+    subgraph Store["AbstractTradeStore"]
+        File["FileStore · JSONL + 锁文件"]
+        Sql["SqliteStore"]
+        Adapter["Redis / Kafka adapter（占位）"]
+    end
+
+    subgraph Crypto["密码学（stdlib）"]
+        Ed["Ed25519（RFC 8032）"]
+        Did["did:key / did:web + DID Document"]
+    end
+    Ed --> Did
+
+    subgraph Policy["PolicyEngine"]
+        Sandbox["AST 白名单沙箱"]
+        Dsl["验证 / 裁决 DSL"]
+    end
+    Sandbox --> Dsl
+
+    Prom --> Store
+    Otlp --> Store
+```
+
+**关键设计**
+
+| 维度 | 实现 | 为什么 |
+|---|---|---|
+| 密码学 | 纯 Python Ed25519（RFC 8032 向量全过） | HMAC 是对称的，双方共享密钥无法作为公开标准；Ed25519 只广播公钥 |
+| 身份 | `did:key` 自证（标识符就是公钥）+ DID Document 生成 | 无解析器、无网络即可验签 |
+| 并发 | `asyncio.Lock`（协程）+ 锁文件（进程）+ `expected_version`（OCC） | 三层各自兜住一层：协程、进程、跨节点 |
+| 领域核心 | 保持**纯同步** | 状态机是纯 CPU + 无 I/O，包成 async 只加噪音；异步属于编排层 |
+| 存储 | `AbstractTradeStore` 协议 + `FileStore` 实现 | 换 Redis/Kafka 不碰领域核心 |
+| 策略 | 表达式 DSL + AST 白名单（禁 import/属性/执行） | 恶意策略在注册期就拒绝，不在交易期 |
+| 接口 | JSON-RPC over HTTP + `/metrics` + `/traces` | Agent 走网络而不是 CLI；监控走标准协议 |
 
 ## Demo
 
@@ -209,7 +301,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 
 python -m pytest -q
-python -m pytest -q --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov-fail-under=95
+python -m pytest -q --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov=agent_deal.observability --cov=agent_deal.security --cov=agent_deal.sanitizer --cov=agent_deal.watcher --cov=agent_deal.crypto --cov=agent_deal.policy --cov=agent_deal.server --cov=agent_deal.async_kernel --cov-fail-under=95
 ruff check .
 mypy src
 bash scripts/check_exit_codes.sh

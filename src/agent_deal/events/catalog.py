@@ -13,6 +13,7 @@ from agent_deal.events.payloads import (
     EscrowFunded,
     EvidenceAttached,
     PayloadBase,
+    SecurityViolation,
     SettlementReleased,
     TradeCancelled,
     TradeProposed,
@@ -38,6 +39,7 @@ EVENT_CATALOG: Mapping[str, type[PayloadBase]] = MappingProxyType(
             EvidenceAttached,
             SettlementReleased,
             ArbitrationDecided,
+            SecurityViolation,
         )
     }
 )

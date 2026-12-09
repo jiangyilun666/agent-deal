@@ -7,17 +7,17 @@
 | 状态 | REFUNDED |
 | 版本 | 5 |
 | 金额 | 12000 USD |
-| 状态哈希 | 8c408a1db412f3f85f4de0920c641b3f38e4fcaeadbfc54f0efdb0925ab2e555 |
+| 状态哈希 | 26f97aa94427c9298056884816a21e242dc9888db95ba66b0a71ee47d179425a |
 
 ## 状态时间线
 
 | seq | 事件 | actor | 时间 |
 |---|---|---|---|
-| 1 | TradeProposed | agent://buyer | 2024-01-01T00:00:00.000000Z |
-| 2 | EscrowFunded | agent://buyer | 2024-01-01T00:00:00.000000Z |
-| 3 | DeliverySubmitted | agent://seller | 2024-01-01T00:00:00.000000Z |
-| 4 | VerificationFailed | agent://buyer | 2024-01-01T00:00:00.000000Z |
-| 5 | ArbitrationDecided | agent://cli-arbiter | 2024-01-01T00:00:00.000000Z |
+| 1 | TradeProposed | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
+| 2 | EscrowFunded | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
+| 3 | DeliverySubmitted | did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i | 2024-01-01T00:00:00.000000Z |
+| 4 | VerificationFailed | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
+| 5 | ArbitrationDecided | did:key:z6MkkppMDo9jWMzAMjswSRSHYWAtxys8q5xpjYvtKs3qZ6YC | 2024-01-01T00:00:00.000000Z |
 
 ## 账本流水
 
@@ -36,4 +36,4 @@
 | 钱在哪 | 悬在通道里，靠人肉对账 | escrow 0 USD |
 | 争议何时截止 | 没有截止，无限期拖 | 无争议 |
 | 谁裁决 | 谁声音大谁赢 | manual |
-| 事后复盘 | 聊天记录翻不到 | 5 个事件，state_hash 8c408a1db412f3f8… |
+| 事后复盘 | 聊天记录翻不到 | 5 个事件，state_hash 26f97aa94427c929… |

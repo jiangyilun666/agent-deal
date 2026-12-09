@@ -4,14 +4,14 @@ Layout of the hash chain (DESIGN.md §6.1):
 
     hash = sha256("agent-deal/event/v1" ‖ prev_hash ‖ canonical_json(envelope))
 
-The envelope that gets hashed contains every field **except** ``hash`` and
-``global_seq``: the hash must be reproducible before the store assigns a global
-sequence number.
+The hashed envelope contains the **business facts only**: who, what, when and
+why.  ``trace_id`` / ``span_id`` (W3C Trace Context telemetry) and the wire
+``schema_version`` are *not* hashed, which is what makes a v1 ledger verifiable
+under v2 without rewriting it: a v1 event has no trace fields, and its original
+hash was computed over the same business subset.
 
-``hash`` is a derived field.  It is recomputed in ``__post_init__`` and on
-``from_dict``, so a caller cannot pin a wrong digest; ``global_seq`` is excluded
-from the hash so that P2 can assign it at insert time without invalidating the
-chain.
+``trace_id`` / ``span_id`` are still persisted with the event (see the store),
+they just do not change the chain's meaning.
 """
 
 from __future__ import annotations
@@ -28,9 +28,13 @@ from agent_deal.hashing import GENESIS_PREV_HASH, event_hash, is_hex_digest
 from agent_deal.models.actors import Actor
 from agent_deal.models.state import format_event_time, parse_event_time
 
-__all__ = ["SCHEMA_VERSION", "EventDraft", "TradeEvent"]
+__all__ = ["SCHEMA_VERSION", "SUPPORTED_SCHEMA_VERSIONS", "EventDraft", "TradeEvent"]
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+SUPPORTED_SCHEMA_VERSIONS = (1, 2)
+
+TRACE_ID_HEX_LEN = 32
+SPAN_ID_HEX_LEN = 16
 
 _ENVELOPE_FIELDS = frozenset(
     {
@@ -42,6 +46,8 @@ _ENVELOPE_FIELDS = frozenset(
         "payload",
         "created_at",
         "command_id",
+        "trace_id",
+        "span_id",
         "prev_hash",
         "hash",
         "schema_version",
@@ -68,6 +74,19 @@ def _require_aware(value: object, field_name: str) -> datetime:
     return value.astimezone(UTC)
 
 
+def _opt_hex(value: object, size: int, field_name: str) -> str:
+    """Empty string, or exactly ``size`` lowercase hex characters."""
+    if not isinstance(value, str):
+        raise TypeError(f"{field_name} must be str, got {type(value).__name__}")
+    if value == "":
+        return value
+    if len(value) != size:
+        raise ValueError(f"{field_name} must be {size} hex characters or empty")
+    if any(char not in "0123456789abcdef" for char in value):
+        raise ValueError(f"{field_name} must be lowercase hex")
+    return value
+
+
 def _validate(
     *,
     event_id: str,
@@ -78,6 +97,8 @@ def _validate(
     payload: PayloadBase,
     created_at: datetime,
     command_id: str,
+    trace_id: str,
+    span_id: str,
     prev_hash: str,
     schema_version: int,
 ) -> None:
@@ -96,9 +117,11 @@ def _validate(
         )
     _require_aware(created_at, "created_at")
     _require_id(command_id, "command_id")
+    _opt_hex(trace_id, TRACE_ID_HEX_LEN, "trace_id")
+    _opt_hex(span_id, SPAN_ID_HEX_LEN, "span_id")
     if not is_hex_digest(prev_hash):
         raise ValueError("prev_hash must be a 64-character lowercase hex digest")
-    if schema_version != SCHEMA_VERSION:
+    if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise SchemaVersionError(SCHEMA_VERSION, schema_version)
 
 
@@ -116,6 +139,8 @@ class EventDraft:
     command_id: str
     prev_hash: str = GENESIS_PREV_HASH
     schema_version: int = SCHEMA_VERSION
+    trace_id: str = ""
+    span_id: str = ""
 
     def __post_init__(self) -> None:
         _validate(
@@ -127,6 +152,8 @@ class EventDraft:
             payload=self.payload,
             created_at=self.created_at,
             command_id=self.command_id,
+            trace_id=self.trace_id,
+            span_id=self.span_id,
             prev_hash=self.prev_hash,
             schema_version=self.schema_version,
         )
@@ -144,6 +171,8 @@ class EventDraft:
             command_id=self.command_id,
             prev_hash=self.prev_hash,
             schema_version=self.schema_version,
+            trace_id=self.trace_id,
+            span_id=self.span_id,
         )
 
 
@@ -163,6 +192,8 @@ class TradeEvent:
     hash: str = ""
     schema_version: int = SCHEMA_VERSION
     global_seq: int | None = None
+    trace_id: str = ""
+    span_id: str = ""
 
     def __post_init__(self) -> None:
         _validate(
@@ -174,6 +205,8 @@ class TradeEvent:
             payload=self.payload,
             created_at=self.created_at,
             command_id=self.command_id,
+            trace_id=self.trace_id,
+            span_id=self.span_id,
             prev_hash=self.prev_hash,
             schema_version=self.schema_version,
         )
@@ -187,7 +220,7 @@ class TradeEvent:
         object.__setattr__(self, "hash", event_hash(self.hashable_envelope()))
 
     def hashable_envelope(self) -> dict[str, Any]:
-        """Envelope as it enters the hash: everything but ``hash``/``global_seq``."""
+        """The hashed subset: business facts only (no telemetry, no hash/global_seq)."""
         return {
             "event_id": self.event_id,
             "trade_id": self.trade_id,
@@ -201,8 +234,16 @@ class TradeEvent:
             "schema_version": self.schema_version,
         }
 
+    def persisted_envelope(self) -> dict[str, Any]:
+        """What a store writes: the hashed subset plus telemetry."""
+        return {
+            **self.hashable_envelope(),
+            "trace_id": self.trace_id,
+            "span_id": self.span_id,
+        }
+
     def to_dict(self) -> dict[str, Any]:
-        data = self.hashable_envelope()
+        data = self.persisted_envelope()
         data["hash"] = self.hash
         data["global_seq"] = self.global_seq
         return data
@@ -212,11 +253,22 @@ class TradeEvent:
 
     @classmethod
     def from_dict(cls, data: object) -> TradeEvent:
-        """Decode an event, enforcing the schema version and exact field set."""
+        """Decode an event, upcasting a v1 envelope to the current shape."""
+        if not isinstance(data, dict):
+            raise TypeError(f"event must be a mapping, got {type(data).__name__}")
+        version = data.get("schema_version")
+        if version == 1:
+            # v1 predates trace context: inject the empty telemetry, keep the version
+            # so the recomputed hash still matches the original chain link.
+            data = {
+                **data,
+                "trace_id": data.get("trace_id", ""),
+                "span_id": data.get("span_id", ""),
+            }
+        elif version != SCHEMA_VERSION:
+            actual = version if isinstance(version, int) else -1
+            raise SchemaVersionError(SCHEMA_VERSION, actual)
         mapping = strict_mapping(data, _ENVELOPE_FIELDS, "$event")
-        version = mapping["schema_version"]
-        if version != SCHEMA_VERSION:
-            raise SchemaVersionError(SCHEMA_VERSION, version)
         event_type = mapping["event_type"]
         payload = decode_payload(event_type, mapping["payload"])
         return cls(
@@ -228,6 +280,8 @@ class TradeEvent:
             payload=payload,
             created_at=parse_event_time(mapping["created_at"]),
             command_id=mapping["command_id"],
+            trace_id=mapping["trace_id"],
+            span_id=mapping["span_id"],
             prev_hash=mapping["prev_hash"],
             hash="",  # derived; the constructor recomputes it
             schema_version=version,

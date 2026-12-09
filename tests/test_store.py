@@ -32,6 +32,8 @@ ENVELOPE_FIELDS = frozenset(
         "payload",
         "created_at",
         "command_id",
+        "trace_id",
+        "span_id",
         "prev_hash",
         "schema_version",
         "hash",
@@ -51,6 +53,8 @@ EVENT_COLUMNS = frozenset(
         "canonical_payload",
         "created_at",
         "command_id",
+        "trace_id",
+        "span_id",
     }
 )
 
@@ -91,7 +95,7 @@ def test_row_and_envelope_map_one_to_one(tmp_path: Path) -> None:
     assert set(columns) == EVENT_COLUMNS
     assert set(event.to_dict()) == ENVELOPE_FIELDS
     # actor + payload live inside canonical_payload; hash + global_seq are columns.
-    assert set(decoded) == ENVELOPE_FIELDS - {"hash", "global_seq"}
+    assert set(decoded) == ENVELOPE_FIELDS - {"hash", "global_seq", "trace_id", "span_id"}
 
     assert decoded["event_id"] == mapping["event_id"] == event.event_id
     assert decoded["seq"] == mapping["seq"] == event.seq

@@ -30,6 +30,7 @@ from agent_deal.errors import (
     EngineInvariantError,
     GuardViolation,
     PredicateInfrastructureError,
+    SecurityViolationError,
 )
 from agent_deal.events.envelope import EventDraft, TradeEvent
 from agent_deal.events.payloads import (
@@ -39,6 +40,7 @@ from agent_deal.events.payloads import (
     EscrowFunded,
     EvidenceAttached,
     PayloadBase,
+    SecurityViolation,
     SettlementReleased,
     TradeCancelled,
     TradeProposed,
@@ -52,6 +54,7 @@ from agent_deal.ids import EventIdGenerator
 from agent_deal.ledger.protocol import Ledger
 from agent_deal.machine.guards import run_guards
 from agent_deal.machine.transitions import resolve
+from agent_deal.models.did import DID
 from agent_deal.models.enums import ArbitrationAction, Role, TradeStatus
 from agent_deal.models.money import Amount, split
 from agent_deal.models.state import (
@@ -62,15 +65,21 @@ from agent_deal.models.state import (
     TradeView,
     format_event_time,
 )
+from agent_deal.observability.tracer import DeterministicTracer, Span, Tracer
 from agent_deal.policies.protocol import (
     ArbitrationDecision,
     validate_arbitration_decision,
     validate_verification_result,
 )
 from agent_deal.policies.registry import PolicyRegistry
+from agent_deal.sanitizer import scan_delivery
 from agent_deal.store.protocol import TradeStore
 
 __all__ = ["TickResult", "TradeEngine"]
+
+_TIMEOUT_ACTOR = Actor(
+    Role.ARBITER, DID.parse("did:key:z6MkpsB6wBxfpKVu89k7CjmmGrNk7YtTC7Dw6JnWiLxxhyzm")
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +164,7 @@ class TradeEngine:
         registry: PolicyRegistry,
         clock: Clock,
         id_generator: EventIdGenerator,
+        tracer: Tracer | None = None,
     ) -> None:
         self._store = store
         self._ledger = ledger
@@ -162,15 +172,21 @@ class TradeEngine:
         self._registry = registry
         self._clock = clock
         self._ids = id_generator
+        self._tracer: Tracer = tracer if tracer is not None else DeterministicTracer()
 
     # -- helpers -----------------------------------------------------------
 
     def _cmd_id(self, trade_id: str, command_id: str | None) -> str:
         return command_id if command_id is not None else self._ids.new_event_id(trade_id)
 
+    def _trace(self, command_id: str, event_type: str) -> Span:
+        """Open the span every event of this command is recorded under."""
+        return self._tracer.start_span(f"event.{event_type}", seed=command_id)
+
     def _run_guards(
         self, view: TradeView, actor: Actor, payload: PayloadBase, command_id: str
     ) -> None:
+        span = self._trace(command_id, payload.EVENT_TYPE)
         probe = TradeEvent(
             event_id="probe",
             trade_id=view.trade_id,
@@ -181,6 +197,8 @@ class TradeEngine:
             created_at=self._clock.now(),
             command_id=command_id,
             prev_hash=GENESIS_PREV_HASH,
+            trace_id=span.trace_id,
+            span_id=span.span_id,
         )
         action = payload.action if isinstance(payload, ArbitrationDecided) else None
         transition = resolve(view.status, probe.event_type, action)
@@ -192,6 +210,7 @@ class TradeEngine:
     def _append(
         self, view: TradeView, actor: Actor, payload: PayloadBase, command_id: str
     ) -> TradeView:
+        span = self._trace(command_id, payload.EVENT_TYPE)
         draft = EventDraft(
             event_id="draft",
             trade_id=view.trade_id,
@@ -201,6 +220,8 @@ class TradeEngine:
             payload=payload,
             created_at=self._clock.now(),
             command_id=command_id,
+            trace_id=span.trace_id,
+            span_id=span.span_id,
         )
         self._store.append_event(draft, idempotency_key=command_id, expected_version=view.version)
         return self._store.replay(view.trade_id)
@@ -218,6 +239,7 @@ class TradeEngine:
     ) -> TradeView:
         command_id = self._cmd_id(trade_id, command_id)
         payload = TradeProposed(buyer=buyer, seller=seller, terms=terms)
+        span = self._trace(command_id, "TradeProposed")
         draft = EventDraft(
             event_id="draft",
             trade_id=trade_id,
@@ -227,6 +249,8 @@ class TradeEngine:
             payload=payload,
             created_at=self._clock.now(),
             command_id=command_id,
+            trace_id=span.trace_id,
+            span_id=span.span_id,
         )
         self._store.append_event(draft, idempotency_key=command_id, expected_version=0)
         return self._store.replay(trade_id)
@@ -250,6 +274,10 @@ class TradeEngine:
     ) -> TradeView:
         command_id = self._cmd_id(trade_id, command_id)
         view = self._store.replay(trade_id)
+        verdict = scan_delivery(delivery)
+        if not verdict.clean:
+            self._record_security_violation(view, actor, delivery, verdict, command_id)
+            raise SecurityViolationError(verdict.rule, verdict.excerpt)
         payload = DeliverySubmitted(
             delivery_id=delivery.delivery_id,
             commit=delivery.commit,
@@ -464,6 +492,24 @@ class TradeEngine:
 
     # -- internals ---------------------------------------------------------
 
+    def _record_security_violation(
+        self,
+        view: TradeView,
+        actor: Actor,
+        delivery: Delivery,
+        verdict: object,
+        command_id: str,
+    ) -> None:
+        payload = SecurityViolation(
+            delivery_id=delivery.delivery_id,
+            rule=verdict.rule,  # type: ignore[attr-defined]
+            excerpt=verdict.excerpt,  # type: ignore[attr-defined]
+            submitted_by=actor,
+            detected_at=self._clock.now(),
+        )
+        self._run_guards(view, actor, payload, command_id)
+        self._append(view, actor, payload, command_id)
+
     def _apply_arbitration_ledger(
         self,
         trade_id: str,
@@ -569,6 +615,6 @@ class TradeEngine:
             seller_bps=None,
             decided_at=self._clock.now(),
         )
-        actor = Actor(Role.ARBITER, "agent://timeout")
+        actor = _TIMEOUT_ACTOR
         self._run_guards(view, actor, payload, command_id)
         self._append(view, actor, payload, command_id)

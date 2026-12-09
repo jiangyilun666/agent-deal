@@ -39,6 +39,7 @@ from agent_deal.errors import (
     IdempotencyConflict,
     LedgerIdempotencyConflict,
     PredicateInfrastructureError,
+    SecurityViolationError,
 )
 from agent_deal.events.envelope import TradeEvent
 from agent_deal.events.payloads import (
@@ -54,6 +55,7 @@ from agent_deal.hashing import sha256_hex
 from agent_deal.ids import DeterministicIdGenerator, EventIdGenerator, Uuid7EventIdGenerator
 from agent_deal.ledger import LedgerTxn, MockLedger, ReconcileReport
 from agent_deal.models import (
+    DID,
     Actor,
     Amount,
     ArbitrationAction,
@@ -86,7 +88,9 @@ EXIT_CONCURRENCY = 5
 EXIT_INFRASTRUCTURE = 6
 EXIT_UNCLASSIFIED = 10
 
-_ARBITER = Actor(Role.ARBITER, "agent://cli-arbiter")
+_ARBITER = Actor(
+    Role.ARBITER, DID.parse("did:key:z6MkkppMDo9jWMzAMjswSRSHYWAtxys8q5xpjYvtKs3qZ6YC")
+)
 
 #: Window defaults (seconds): dispute 24h, delivery 24h, verification 72h, settlement 72h.
 DEFAULT_DISPUTE_WINDOW = 86400
@@ -247,6 +251,13 @@ def _policy_ref(text: str) -> PolicyRef:
     if not sep or not name or not version:
         raise argparse.ArgumentTypeError(f"policy must be NAME:VERSION, got {text!r}")
     return PolicyRef(name, version, {})
+
+
+def _did(text: str) -> DID:
+    try:
+        return DID.parse(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 def _iso_datetime(text: str) -> object:
@@ -611,7 +622,7 @@ def _report_markdown(data: dict) -> str:
     ]
     for event in data["timeline"]:
         lines.append(
-            f"| {event['seq']} | {event['event_type']} | {event['actor']['agent_id']} "
+            f"| {event['seq']} | {event['event_type']} | {event['actor']['did']} "
             f"| {event['created_at']} |"
         )
     lines += [
@@ -682,8 +693,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("propose")
     p.add_argument("--trade-id", required=True)
-    p.add_argument("--buyer", required=True)
-    p.add_argument("--seller", required=True)
+    p.add_argument("--buyer", type=_did, required=True)
+    p.add_argument("--seller", type=_did, required=True)
     p.add_argument("--amount", type=int, required=True)
     p.add_argument("--currency", required=True)
     p.add_argument("--verification-policy", type=_policy_ref, required=True)
@@ -788,6 +799,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.handler(args)
     except CommandRejectedError as exc:
         _emit_err(args, args.command, "CommandRejectedError", str(exc))
+        return EXIT_REJECTED
+    except SecurityViolationError as exc:
+        _emit_err(args, args.command, "SecurityViolationError", str(exc))
         return EXIT_REJECTED
     except PredicateInfrastructureError as exc:
         _emit_err(args, args.command, "PredicateInfrastructureError", str(exc))

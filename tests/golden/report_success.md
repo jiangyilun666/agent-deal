@@ -7,18 +7,18 @@
 | 状态 | SETTLED |
 | 版本 | 6 |
 | 金额 | 12000 USD |
-| 状态哈希 | e7a3d10bdb422ef530b7847cd002bcb752de5cf36a4b9ae5c31468e168ff66e5 |
+| 状态哈希 | e65bc2cff0fccfd33c9d8a757b6e38de4297007c47ebd8682b4bd73c3b949160 |
 
 ## 状态时间线
 
 | seq | 事件 | actor | 时间 |
 |---|---|---|---|
-| 1 | TradeProposed | agent://buyer | 2024-01-01T00:00:00.000000Z |
-| 2 | EscrowFunded | agent://buyer | 2024-01-01T00:00:00.000000Z |
-| 3 | DeliverySubmitted | agent://seller | 2024-01-01T00:00:00.000000Z |
-| 4 | EvidenceAttached | agent://buyer | 2024-01-01T00:00:00.000000Z |
-| 5 | VerificationPassed | agent://buyer | 2024-01-01T00:00:00.000000Z |
-| 6 | SettlementReleased | agent://buyer | 2024-01-01T00:00:00.000000Z |
+| 1 | TradeProposed | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
+| 2 | EscrowFunded | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
+| 3 | DeliverySubmitted | did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i | 2024-01-01T00:00:00.000000Z |
+| 4 | EvidenceAttached | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
+| 5 | VerificationPassed | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
+| 6 | SettlementReleased | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
 
 ## 账本流水
 
@@ -37,4 +37,4 @@
 | 钱在哪 | 悬在通道里，靠人肉对账 | escrow 0 USD |
 | 争议何时截止 | 没有截止，无限期拖 | 无争议 |
 | 谁裁决 | 谁声音大谁赢 | 无裁决 |
-| 事后复盘 | 聊天记录翻不到 | 6 个事件，state_hash e7a3d10bdb422ef5… |
+| 事后复盘 | 聊天记录翻不到 | 6 个事件，state_hash e65bc2cff0fccfd3… |

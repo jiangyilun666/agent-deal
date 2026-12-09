@@ -37,3 +37,12 @@ scope notes.
     这些都是 README 的 Non-goals，见 [SECURITY.md](SECURITY.md)。
 11. **`PytestPredicate` 未实现**：构造即抛 `NotImplementedError`，因为执行交付物 = 执行任意代码。
 12. **证据存储不加密**：CAS 是明文内容寻址，见 SECURITY.md 第 6 条。
+
+## V2（0.2.0）新增的诚实边界
+
+13. **DID 只校验标识符**：没有 DID 文档解析器（`did:key` 不校验签名持有，`did:web` 不拉取 HTTPS 文档）。
+14. **OTLP 是 JSON 结构**：`resourceSpans` / `scopeSpans` / `spans` 字段对齐 OTel-JSON，但不是 protobuf/gRPC 编码；需要 gRPC 的部署要走 Collector 转换。
+15. **`KeyringProvider` 是 mock**：stdlib 没有跨平台 Keychain API，它把密钥写进 `~/.agent-deal/keyring.json`；不要当作硬件信任根。
+16. **注入扫描是启发式**：正则命中常见措辞，不是完备的 prompt-injection 防护；LLM 验证器仍必须把交付字节当不可信输入。
+17. **Watcher 是单进程 daemon**：不跨节点协调，多实例部署需要外部 leader 选举。
+18. **事件 schema 升到 v2 但没有 upcast**：0.1.0 写入的库在 0.2.0 下 `TradeEvent.from_dict` 会因缺 `trace_id` / `span_id` 被 `strict_mapping` 拒绝；要么重建库，要么在 0.2.1 写一个 v1→v2 upcast（补空 trace 字段）。

@@ -26,6 +26,7 @@ from agent_deal.events import (
 )
 from agent_deal.hashing import GENESIS_PREV_HASH
 from agent_deal.models import (
+    DID,
     Actor,
     Amount,
     ArbitrationAction,
@@ -42,9 +43,13 @@ SHA_REPORT = "a" * 64
 SHA_MANIFEST = "b" * 64
 SHA_LOG = "c" * 64
 
-BUYER = Actor(Role.BUYER, "agent://buyer-codex")
-SELLER = Actor(Role.SELLER, "agent://seller-dev")
-ARBITER = Actor(Role.ARBITER, "agent://arbiter-human")
+BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
+SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
+ARBITER_DID = "did:key:z6Mko5qvwwWLN238mgRZgjSRx2d1J1XzbhiyQ1jcfq13bvBj"
+
+BUYER = Actor(Role.BUYER, DID.parse(BUYER_DID))
+SELLER = Actor(Role.SELLER, DID.parse(SELLER_DID))
+ARBITER = Actor(Role.ARBITER, DID.parse(ARBITER_DID))
 
 AMOUNT = Amount(12000, "USD")
 

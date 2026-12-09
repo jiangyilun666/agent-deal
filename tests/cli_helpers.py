@@ -18,6 +18,9 @@ REPORT_CONTENT = b'{"failures":0,"total":12}'
 #: A valid 64-lowercase-hex artifact hash for deliver commands.
 ARTIFACT_HASH = "a" * 64
 
+BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
+SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -40,7 +43,7 @@ def propose_cmd(
     *extra: str,
 ) -> list[str]:
     return [
-        "propose", "--trade-id", "trd_1", "--buyer", "agent://buyer", "--seller", "agent://seller",
+        "propose", "--trade-id", "trd_1", "--buyer", BUYER_DID, "--seller", SELLER_DID,
         "--amount", "12000", "--currency", "USD",
         "--verification-policy", verification, "--arbitration-policy", arbitration,
         *extra,

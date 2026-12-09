@@ -15,6 +15,14 @@ echo "== pytest (+ coverage >= 95%) =="
   --cov=agent_deal.engine \
   --cov=agent_deal.cli \
   --cov=agent_deal.demo \
+  --cov=agent_deal.observability \
+  --cov=agent_deal.security \
+  --cov=agent_deal.sanitizer \
+  --cov=agent_deal.watcher \
+  --cov=agent_deal.crypto \
+  --cov=agent_deal.policy \
+  --cov=agent_deal.server \
+  --cov=agent_deal.async_kernel \
   --cov-fail-under=95
 
 echo

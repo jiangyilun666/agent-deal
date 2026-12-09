@@ -96,7 +96,9 @@ def _propose_args(
     *extra: str,
 ) -> list[str]:
     return [
-        "propose", "--trade-id", "trd_1", "--buyer", "agent://buyer", "--seller", "agent://seller",
+        "propose", "--trade-id", "trd_1", "--buyer",
+        "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8",
+        "--seller", "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i",
         "--amount", "12000", "--currency", "USD",
         "--verification-policy", verification, "--arbitration-policy", arbitration,
         *extra,

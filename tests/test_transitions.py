@@ -112,7 +112,7 @@ def test_arbitration_matrix_cell(status: TradeStatus, action: ArbitrationAction)
 
 
 def test_matrix_counts() -> None:
-    """8 statuses x (9 plain events + 3 arbitration actions) = 96 cells."""
+    """8 statuses x (10 plain events + 3 arbitration actions) = 104 cells."""
     legal = 0
     illegal = 0
     for status, event_type in product(ALL_STATUSES, NON_ARB_EVENTS):
@@ -123,8 +123,8 @@ def test_matrix_counts() -> None:
         legal += is_allowed(status, "ArbitrationDecided", action)
         illegal += not is_allowed(status, "ArbitrationDecided", action)
 
-    assert (legal, illegal) == (17, 79)
-    assert legal + illegal == 96
+    assert (legal, illegal) == (22, 82)
+    assert legal + illegal == 104
 
 
 # --- specific reasons -----------------------------------------------------

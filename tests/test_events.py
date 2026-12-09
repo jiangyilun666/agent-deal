@@ -61,12 +61,16 @@ EXPECTED_EVENT_TYPES = (
     "EvidenceAttached",
     "SettlementReleased",
     "ArbitrationDecided",
+    "SecurityViolation",
 )
+
+_BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
+_SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
 
 SAMPLE_PAYLOADS = [
     proposed_payload(),
     funded_payload(),
-    cancelled_payload(consent=("agent://buyer-codex", "agent://seller-dev"), trigger="mutual"),
+    cancelled_payload(consent=(_BUYER_DID, _SELLER_DID), trigger="mutual"),
     delivered_payload(),
     verified_payload(),
     verification_failed_payload(),
@@ -81,9 +85,9 @@ SAMPLE_PAYLOADS = [
 # --- catalog --------------------------------------------------------------
 
 
-def test_catalog_has_the_ten_design_events() -> None:
+def test_catalog_has_the_design_events() -> None:
     assert EVENT_TYPES == EXPECTED_EVENT_TYPES
-    assert len(EVENT_CATALOG) == 10
+    assert len(EVENT_CATALOG) == 11
 
 
 def test_catalog_keys_match_payload_event_types() -> None:
@@ -145,7 +149,7 @@ def test_trade_proposed_requires_matching_roles() -> None:
 def test_trade_proposed_rejects_same_agent_on_both_sides() -> None:
     from agent_deal.models import Actor
 
-    same = Actor(Role.SELLER, BUYER.agent_id)
+    same = Actor(Role.SELLER, BUYER.did)
     with pytest.raises(ValueError, match="different agents"):
         proposed_payload(seller=same)
 
@@ -161,7 +165,7 @@ def test_cancelled_validates_trigger_and_consent() -> None:
     with pytest.raises(ValueError, match="unsupported_value"):
         TradeCancelled.from_dict({**cancelled_payload().to_dict(), "trigger": "vibes"})
     with pytest.raises(ValueError, match="exactly two"):
-        cancelled_payload(trigger="mutual", consent=("agent://buyer-codex",))
+        cancelled_payload(trigger="mutual", consent=(_BUYER_DID,))
     with pytest.raises(ValueError, match="distinct"):
         cancelled_payload(trigger="mutual", consent=("a", "a"))
     with pytest.raises(ValueError, match="only meaningful"):

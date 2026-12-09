@@ -33,7 +33,7 @@ __all__ = [
     "resolve",
 ]
 
-_FACT_EVENT_TYPES = frozenset({"EvidenceAttached"})
+_FACT_EVENT_TYPES = frozenset({"EvidenceAttached", "SecurityViolation"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +128,14 @@ TRANSITIONS: tuple[Transition, ...] = (
     ),
 )
 
+#: Guards a fact event still has to satisfy (empty = unconditional fact).
+_FACT_GUARDS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {
+        "EvidenceAttached": ("evidence.attachable",),
+        "SecurityViolation": (),
+    }
+)
+
 #: Fact events: allowed in these states, status unchanged.
 FACT_EVENTS: Mapping[str, frozenset[TradeStatus]] = MappingProxyType(
     {
@@ -139,7 +147,16 @@ FACT_EVENTS: Mapping[str, frozenset[TradeStatus]] = MappingProxyType(
                 TradeStatus.VERIFIED,
                 TradeStatus.DISPUTED,
             }
-        )
+        ),
+        "SecurityViolation": frozenset(
+            {
+                TradeStatus.PROPOSED,
+                TradeStatus.ESCROWED,
+                TradeStatus.DELIVERED,
+                TradeStatus.VERIFIED,
+                TradeStatus.DISPUTED,
+            }
+        ),
     }
 )
 
@@ -189,7 +206,7 @@ def resolve(
         # FACT_EVENTS covers every non-terminal state; kept as defence in depth.
         if from_status not in allowed_states:  # pragma: no cover
             raise InvalidTransition(str(from_status), event_type, "fact_not_allowed_in_state")
-        return Transition(from_status, event_type, from_status, ("evidence.attachable",))
+        return Transition(from_status, event_type, from_status, _FACT_GUARDS[event_type])
 
     rows = _ROWS_BY_KEY.get((from_status, event_type))
     if not rows:

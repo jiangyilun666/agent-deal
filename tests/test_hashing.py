@@ -22,6 +22,9 @@ SHA256_EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 SHA256_ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
 
+_BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
+_SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
+
 def _envelope(**overrides: Any) -> dict[str, Any]:
     base: dict[str, Any] = {
         "event_id": "evt_0000000000000001",
@@ -30,7 +33,7 @@ def _envelope(**overrides: Any) -> dict[str, Any]:
         "type": "TradeProposed",
         "prev_hash": GENESIS_PREV_HASH,
         "payload": {"currency": "USD", "minor": 12000},
-        "actor": {"agent_id": "agent://buyer", "role": "BUYER"},
+        "actor": {"did": _BUYER_DID, "role": "BUYER"},
         "occurred_at": "2026-01-01T00:00:00.000000Z",
     }
     base.update(overrides)
@@ -67,7 +70,7 @@ def test_key_order_does_not_change_the_hash() -> None:
         "prev_hash": GENESIS_PREV_HASH,
         "type": "TradeProposed",
         "payload": {"minor": 12000, "currency": "USD"},
-        "actor": {"role": "BUYER", "agent_id": "agent://buyer"},
+        "actor": {"role": "BUYER", "did": _BUYER_DID},
         "occurred_at": "2026-01-01T00:00:00.000000Z",
         "seq": 1,
         "trade_id": "trd_0000000000000001",

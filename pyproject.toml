@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agent-deal"
-version = "0.1.0"
+version = "0.3.0"
 description = "Verifiable escrow and dispute-resolution state machine for agent-to-agent deals (no real funds, no chain, no UI)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -27,6 +27,7 @@ dev = [
   "pytest-cov>=5.0",
   "ruff>=0.5",
   "mypy>=1.10",
+  "hypothesis>=6.100",
 ]
 
 [tool.hatch.build.targets.wheel]

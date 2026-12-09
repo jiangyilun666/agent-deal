@@ -9,6 +9,7 @@ import pytest
 
 from agent_deal import CanonicalizationError
 from agent_deal.models import (
+    DID,
     Actor,
     Amount,
     ArtifactRef,
@@ -26,6 +27,9 @@ from agent_deal.models import (
 NOW = datetime(2026, 12, 7, 12, 0, 0, 123456, tzinfo=UTC)
 SHA = "a" * 64
 
+
+_BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
+_SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
 
 def make_terms(**overrides: object) -> TradeTerms:
     params: dict[str, object] = {
@@ -49,8 +53,8 @@ def make_view(**overrides: object) -> TradeView:
         "status": TradeStatus.DELIVERED,
         "version": 3,
         "terms": make_terms(),
-        "buyer": Actor(Role.BUYER, "agent://buyer"),
-        "seller": Actor(Role.SELLER, "agent://seller"),
+        "buyer": Actor(Role.BUYER, DID.parse(_BUYER_DID)),
+        "seller": Actor(Role.SELLER, DID.parse(_SELLER_DID)),
         "reserved_minor": 12000,
         "released_minor": 0,
         "refunded_minor": 0,
@@ -222,7 +226,7 @@ def test_state_hash_ignores_injected_value() -> None:
         {"delivered_at": NOW + timedelta(hours=2)},
         {"updated_at": NOW + timedelta(hours=2)},
         {"evidence": ()},
-        {"buyer": Actor(Role.BUYER, "agent://other")},
+        {"buyer": Actor(Role.BUYER, DID.parse(_SELLER_DID))},
         {"terms": make_terms(title="different")},
     ],
 )
@@ -252,8 +256,8 @@ def test_state_to_view_carries_derived_fields() -> None:
         trade_id="trd_0001",
         status=TradeStatus.DELIVERED,
         terms=make_terms(),
-        buyer=Actor(Role.BUYER, "agent://buyer"),
-        seller=Actor(Role.SELLER, "agent://seller"),
+        buyer=Actor(Role.BUYER, DID.parse(_BUYER_DID)),
+        seller=Actor(Role.SELLER, DID.parse(_SELLER_DID)),
         version=3,
         created_at=NOW,
         updated_at=NOW + timedelta(hours=1),

@@ -46,6 +46,9 @@ from tests.factories import (
 DELIVERED_AT = NOW + timedelta(minutes=5)
 
 
+_BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
+_SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
+
 def _delivered_stream(**term_overrides: Any) -> list[TradeEvent]:
     """proposed -> evidence -> funded -> delivered, every guard satisfied."""
     steps = [
@@ -322,7 +325,7 @@ def test_cancel_after_delivery_needs_both_parties() -> None:
     consented = cancelled_payload(
         refund=AMOUNT,
         trigger="mutual",
-        consent=("agent://buyer-codex", "agent://seller-dev"),
+        consent=(_BUYER_DID, _SELLER_DID),
     )
     _check(stream, _next_event(stream, consented, BUYER))
 

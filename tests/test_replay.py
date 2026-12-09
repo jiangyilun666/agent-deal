@@ -39,6 +39,8 @@ from tests.factories import (
     verified_payload,
 )
 
+_BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
+_SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
 
 def _happy() -> list[TradeEvent]:
     return build_stream(happy_path_steps())
@@ -149,7 +151,7 @@ def test_cancel_from_delivered_with_consent() -> None:
                 cancelled_payload(
                     refund=Amount(12000, "USD"),
                     trigger="mutual",
-                    consent=("agent://buyer-codex", "agent://seller-dev"),
+                    consent=(_BUYER_DID, _SELLER_DID),
                 ),
                 BUYER,
             ),

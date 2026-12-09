@@ -1,0 +1,6 @@
+{"command_id": "cmd_0001", "event_ids": ["evt_test_1"], "fingerprint": "10ea2d397a06db4e7ed2871e2524198ec7f60b127b2233b35d099e68afcc2d71", "idempotency_key": "cmd_0001"}
+{"command_id": "cmd_0002", "event_ids": ["evt_test_2"], "fingerprint": "d475df46de8e2d8d8bdbd516ee260e190a1801de6ad9a818d04c01dff580c3ac", "idempotency_key": "cmd_0002"}
+{"command_id": "cmd_0003", "event_ids": ["evt_test_3"], "fingerprint": "cf9ab4898b38e8eb2d9625e530e232b9a763f2a5fb49353a2ffd420a296b2bd2", "idempotency_key": "cmd_0003"}
+{"command_id": "cmd_0004", "event_ids": ["evt_test_4"], "fingerprint": "aa60aeb32d100624f157bfcfc961efa2e5b81bd7e90f204e42f0e4fbe82bd224", "idempotency_key": "cmd_0004"}
+{"command_id": "cmd_0005", "event_ids": ["evt_test_5"], "fingerprint": "0272a444f5e804d7c87779d8e43593d31b7a1cbfe804a7ce73a01d47aabe2b98", "idempotency_key": "cmd_0005"}
+{"command_id": "cmd_0006", "event_ids": ["evt_test_6"], "fingerprint": "e5d5e0eb092c772a6a86a090ad13b8a57c51f4e8f0aae4c0b2f7f89c578d2357", "idempotency_key": "cmd_0006"}

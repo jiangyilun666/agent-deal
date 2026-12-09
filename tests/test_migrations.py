@@ -11,7 +11,6 @@ from agent_deal import StoreSchemaError
 from agent_deal.store import SqliteStore
 from agent_deal.store import sqlite_store as sqlite_store_module
 from tests.factories import TRADE_ID
-from tests.store_helpers import draft_at
 
 
 def _user_version(path: Path) -> int:
@@ -38,7 +37,7 @@ def _tables(path: Path) -> set[str]:
 def test_empty_database_migrates_to_the_latest_version(tmp_path: Path) -> None:
     path = tmp_path / "fresh.db"
     SqliteStore(path).close()
-    assert _user_version(path) == 3
+    assert _user_version(path) == 4
     assert {"trades", "events", "commands", "evidence_index"} <= _tables(path)
     # 0003 added the media_type column to evidence_index
     conn = sqlite3.connect(str(path))
@@ -63,17 +62,52 @@ def test_a_version_one_database_gains_the_index_without_losing_data(
         sqlite_store_module, "_discover_migrations", lambda: [(1, real[0][1])]
     )
     store = SqliteStore(path)
-    store.append_event(draft_at(0), "k1")
     store.close()
     monkeypatch.undo()
+
+    # A v1-era row: the trace columns do not exist yet, and the envelope has no
+    # trace fields. Its hash was computed over the business subset only.
+    from agent_deal.canonical import canonical_json
+    from agent_deal.hashing import GENESIS_PREV_HASH, event_hash
+    from tests.factories import BUYER, proposed_payload
+
+    v1 = {
+        "event_id": "evt_old",
+        "trade_id": TRADE_ID,
+        "seq": 1,
+        "event_type": "TradeProposed",
+        "actor": BUYER.to_dict(),
+        "payload": proposed_payload().to_dict(),
+        "created_at": "2024-01-01T00:00:00.000000Z",
+        "command_id": "k1",
+        "prev_hash": GENESIS_PREV_HASH,
+        "schema_version": 1,
+    }
+    conn = sqlite3.connect(str(path))
+    conn.execute(
+        "INSERT INTO trades (trade_id, created_at, current_version) VALUES (?, ?, 1)",
+        (TRADE_ID, "2024-01-01T00:00:00.000000Z"),
+    )
+    conn.execute(
+        "INSERT INTO events (seq, trade_id, event_id, event_type, schema_version, "
+        "prev_hash, hash, canonical_payload, created_at, command_id) "
+        "VALUES (1, ?, 'evt_old', 'TradeProposed', 1, ?, ?, ?, ?, 'k1')",
+        (TRADE_ID, GENESIS_PREV_HASH, event_hash(v1), canonical_json(v1),
+         "2024-01-01T00:00:00.000000Z"),
+    )
+    conn.commit()
+    conn.close()
 
     assert _user_version(path) == 1
 
     reopened = SqliteStore(path)
     try:
-        assert _user_version(path) == 3
+        assert _user_version(path) == 4
         assert "evidence_index" in _tables(path)
-        assert len(reopened.load_events(TRADE_ID)) == 1  # old data survives
+        events = reopened.load_events(TRADE_ID)
+        assert len(events) == 1  # old data survives
+        assert events[0].schema_version == 1
+        assert events[0].trace_id == ""
     finally:
         reopened.close()
 
@@ -121,7 +155,7 @@ def test_missing_or_gapped_migrations_are_rejected(
 
 def test_migrations_are_discoverable_at_runtime() -> None:
     migrations = sqlite_store_module._discover_migrations()
-    assert [version for version, _ in migrations] == [1, 2, 3]
+    assert [version for version, _ in migrations] == [1, 2, 3, 4]
     assert all(text.strip() for _, text in migrations)
     assert "evidence_index" in migrations[1][1]
     assert "media_type" in migrations[2][1]

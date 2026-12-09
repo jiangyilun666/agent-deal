@@ -6,42 +6,43 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent_deal.canonical import strict_mapping
+from agent_deal.models.did import DID
 from agent_deal.models.enums import Role
 
 __all__ = ["Actor"]
 
-_MAX_AGENT_ID = 256
-_ACTOR_FIELDS = frozenset({"role", "agent_id"})
+_ACTOR_FIELDS = frozenset({"role", "did"})
 
 
 @dataclass(frozen=True, slots=True)
 class Actor:
-    """A party to a trade.
+    """A party to a trade, identified by a W3C DID.
 
-    Identity is a plain label (``agent://buyer-codex``).  There is no signature
-    and no non-repudiation: this is documented as an honest assumption in
-    SECURITY.md, not a security boundary.
+    There is still no signature and no non-repudiation at this layer: high-value
+    deployments would pair a ``did:key`` actor with a
+    :class:`agent_deal.security.signatures.SignatureProvider`.  The DID is the
+    stable identity key; the *authorisation* to act is enforced by guards
+    (``identity.buyer`` etc.), not by the DID itself.
     """
 
     role: Role
-    agent_id: str
+    did: DID
 
     def __post_init__(self) -> None:
         if not isinstance(self.role, Role):
             raise TypeError(f"actor role must be Role, got {type(self.role).__name__}")
-        if not isinstance(self.agent_id, str):
-            raise TypeError(f"actor agent_id must be str, got {type(self.agent_id).__name__}")
-        if not self.agent_id:
-            raise ValueError("actor agent_id must not be empty")
-        if self.agent_id != self.agent_id.strip():
-            raise ValueError("actor agent_id must not have surrounding whitespace")
-        if len(self.agent_id) > _MAX_AGENT_ID:
-            raise ValueError(f"actor agent_id must be at most {_MAX_AGENT_ID} characters")
+        if not isinstance(self.did, DID):
+            raise TypeError(f"actor did must be DID, got {type(self.did).__name__}")
+
+    @property
+    def agent_id(self) -> str:
+        """Deprecated alias for ``str(self.did)``; kept for compatibility."""
+        return str(self.did)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"role": self.role.value, "agent_id": self.agent_id}
+        return {"role": self.role.value, "did": str(self.did)}
 
     @classmethod
     def from_dict(cls, data: object) -> Actor:
         mapping = strict_mapping(data, _ACTOR_FIELDS, "$actor")
-        return cls(role=Role(mapping["role"]), agent_id=mapping["agent_id"])
+        return cls(role=Role(mapping["role"]), did=DID.parse(mapping["did"]))

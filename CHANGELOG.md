@@ -6,6 +6,53 @@ at [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- **纯 Python Ed25519**（RFC 8032 全部测试向量），`did:key` 由真实公钥派生并验签。
+- **DID Document 生成器**（Ed25519VerificationKey2020）。
+- **asyncio 微内核**：`AsyncTradeNode` 用 `asyncio.Lock` + OCC 串行化写入。
+- **`AbstractTradeStore`** 协议 + **`FileStore`**（JSONL + 跨进程锁文件 + OCC）。
+- **`PolicyEngine`**：AST 白名单沙箱表达式 DSL，动态验证/裁决，按交易绑定。
+- **`TradeNodeServer`**：JSON-RPC 2.0 over HTTP + Prometheus `/metrics` + OTLP `/traces`。
+- **v1 → v2 事件 upcast**：旧账本无缝升级（遥测字段移出哈希域）。
+
+### Changed
+
+- 事件哈希域收敛为「业务事实」：`trace_id` / `span_id` 不再参与哈希，v1 账本可原样验证。
+- 事件 schema 支持 1 与 2 两个版本共存。
+
+### Known Limitations
+
+- Ed25519 是「正确但非恒定时间」的实现，不是侧信道加固的生产签名器。
+- WebSocket 未实现（JSON-RPC over HTTP 已覆盖需求）。
+- Redis / Kafka 适配器是占位接口。
+
+## [0.2.0] - 2026-12-09
+
+### Added
+
+- **W3C DID 身份**：`DID` 强类型模型（`did:key` / `did:web` 严格校验），`Actor.did` 取代字符串标识。
+- **可观测性**：事件信封新增 `trace_id` / `span_id`（确定性派生、参与哈希），`OTLPExporter` 输出 OTLP-JSON，引擎命令开启 span。
+- **运行时守护**：`Watcher` daemon 线程，按间隔自动 tick 逾期交易。
+- **AI 原生安全**：`sanitizer` 检测 prompt injection，拒绝交付并落 `SecurityViolation` 事实事件。
+- **可插拔签名**：`SignatureProvider` 协议 + `SoftwareProvider`（HMAC）+ `KeyringProvider`（mock Keychain）。
+- **红蓝对抗 fuzzing**：Hypothesis 随机命令序列，验证不崩溃 / 不负余额 / 终态不可变。
+- 11 个事件类型（新增 `SecurityViolation` 事实事件）。
+
+### Changed
+
+- 事件 schema 升到 `v2`（信封含 trace 字段）；`__version__` 与 wheel 版本升到 `0.2.0`。
+- 覆盖率命令扩展到 observability / security / sanitizer / watcher。
+
+### Known Limitations
+
+- DID 只做标识符校验，不解析 DID 文档（无网络解析器）。
+- OTLP 是 JSON 结构，不是 protobuf/gRPC。
+- `KeyringProvider` 是 mock，不是硬件信任根。
+- 注入扫描是启发式，不是安全边界。
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

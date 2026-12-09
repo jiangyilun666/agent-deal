@@ -281,6 +281,8 @@ class SqliteStore:
             command_id=draft.command_id,
             prev_hash=self._last_hash(draft.trade_id),
             schema_version=draft.schema_version,
+            trace_id=draft.trace_id,
+            span_id=draft.span_id,
         )
         global_seq = self._insert_event(event)
 
@@ -312,8 +314,8 @@ class SqliteStore:
         cursor = self._conn.execute(
             "INSERT INTO events "
             "(seq, trade_id, event_id, event_type, schema_version, prev_hash, hash, "
-            " canonical_payload, created_at, command_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " canonical_payload, created_at, command_id, trace_id, span_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 event.seq,
                 event.trade_id,
@@ -325,6 +327,8 @@ class SqliteStore:
                 canonical_json(event.hashable_envelope()),
                 format_event_time(event.created_at),
                 event.command_id,
+                event.trace_id,
+                event.span_id,
             ),
         )
         self._conn.execute(
@@ -357,7 +361,7 @@ class SqliteStore:
     def load_events(self, trade_id: str, until_seq: int | None = None) -> list[TradeEvent]:
         _require_trade_id(trade_id)
         sql = (
-            "SELECT canonical_payload, hash, global_seq FROM events "
+            "SELECT canonical_payload, hash, global_seq, trace_id, span_id FROM events "
             "WHERE trade_id = ?"
         )
         params: list[Any] = [trade_id]
@@ -375,13 +379,16 @@ class SqliteStore:
         # `hash` and `global_seq` live in columns, not in the hashed envelope.
         data["hash"] = str(row["hash"])
         data["global_seq"] = row["global_seq"]
+        data["trace_id"] = str(row["trace_id"])
+        data["span_id"] = str(row["span_id"])
         return TradeEvent.from_dict(data)
 
     def _load_event_by_id(self, event_id: str) -> TradeEvent:
-        row = self._conn.execute(
-            "SELECT canonical_payload, hash, global_seq FROM events WHERE event_id = ?",
-            (event_id,),
-        ).fetchone()
+        sql = (
+            "SELECT canonical_payload, hash, global_seq, trace_id, span_id "
+            "FROM events WHERE event_id = ?"
+        )
+        row = self._conn.execute(sql, (event_id,)).fetchone()
         if row is None:
             raise StoreError(f"command log references a missing event: {event_id}")
         return self._row_to_event(row)

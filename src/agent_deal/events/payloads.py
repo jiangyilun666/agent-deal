@@ -37,6 +37,7 @@ __all__ = [
     "EscrowFunded",
     "EvidenceAttached",
     "PayloadBase",
+    "SecurityViolation",
     "SettlementReleased",
     "TradeCancelled",
     "TradeProposed",
@@ -802,4 +803,49 @@ class ArbitrationDecided(PayloadBase):
             evidence_refs=_as_refs(mapping["evidence_refs"], "evidence_refs"),
             seller_bps=None if bps is None else _as_int(bps, "seller_bps", maximum=MAX_SELLER_BPS),
             decided_at=_as_timestamp(mapping["decided_at"], "decided_at"),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SecurityViolation(PayloadBase):
+    """A fact event: a delivery was refused for suspected prompt injection."""
+
+    EVENT_TYPE: ClassVar[str] = "SecurityViolation"
+
+    delivery_id: str
+    rule: str
+    excerpt: str
+    submitted_by: Actor
+    detected_at: datetime
+
+    def __post_init__(self) -> None:
+        _as_str(self.delivery_id, "delivery_id", max_len=128)
+        _as_str(self.rule, "rule", max_len=64)
+        _as_str(self.excerpt, "excerpt", max_len=280, allow_empty=True)
+        if not isinstance(self.submitted_by, Actor):
+            raise TypeError("SecurityViolation.submitted_by must be Actor")
+        _as_aware(self.detected_at, "detected_at")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "delivery_id": self.delivery_id,
+            "rule": self.rule,
+            "excerpt": self.excerpt,
+            "submitted_by": self.submitted_by.to_dict(),
+            "detected_at": format_event_time(self.detected_at),
+        }
+
+    @classmethod
+    def from_dict(cls, data: object) -> SecurityViolation:
+        mapping = _decoded(
+            data,
+            frozenset({"delivery_id", "rule", "excerpt", "submitted_by", "detected_at"}),
+            "$payload.SecurityViolation",
+        )
+        return cls(
+            delivery_id=_as_str(mapping["delivery_id"], "delivery_id", max_len=128),
+            rule=_as_str(mapping["rule"], "rule", max_len=64),
+            excerpt=_as_str(mapping["excerpt"], "excerpt", max_len=280, allow_empty=True),
+            submitted_by=Actor.from_dict(mapping["submitted_by"]),
+            detected_at=_as_timestamp(mapping["detected_at"], "detected_at"),
         )

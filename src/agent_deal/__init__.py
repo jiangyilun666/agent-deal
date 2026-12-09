@@ -55,6 +55,7 @@ from .errors import (
     PolicyVersionMismatchError,
     PredicateInfrastructureError,
     SchemaVersionError,
+    SecurityViolationError,
     StoreError,
     StoreSchemaError,
     UnknownEventType,
@@ -73,6 +74,7 @@ from .events import (
     EventDraft,
     EvidenceAttached,
     PayloadBase,
+    SecurityViolation,
     SettlementReleased,
     TradeCancelled,
     TradeEvent,
@@ -101,6 +103,7 @@ from .machine import (
     run_guards,
 )
 from .models import (
+    DID,
     EVENT_TIME_FORMAT,
     MAX_SELLER_BPS,
     TERMINAL_STATUSES,
@@ -109,6 +112,7 @@ from .models import (
     ArbitrationAction,
     ArtifactRef,
     Delivery,
+    DIDError,
     Dispute,
     EvidenceRef,
     PolicyRef,
@@ -121,6 +125,7 @@ from .models import (
     parse_event_time,
     split,
 )
+from .observability import DeterministicTracer, OTLPExporter, Span, Tracer
 from .policies import (
     AlwaysFailPredicate,
     AlwaysPassPredicate,
@@ -138,6 +143,8 @@ from .policies import (
     validate_policy_ref,
     validate_verification_result,
 )
+from .sanitizer import ScanResult, scan_text
+from .security import KeyringProvider, SignatureProvider, SoftwareProvider
 from .store import (
     AppendRequest,
     ChainVerification,
@@ -147,9 +154,46 @@ from .store import (
     fingerprint_of_draft,
 )
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.3.0"
+
+from .async_kernel import AsyncTradeNode
+from .crypto import Ed25519Error, generate_keypair, public_key, sign, verify
+from .models.did import multibase_ed25519
+from .models.did_document import did_document
+from .policy import PolicyDSLError, PolicyEngine
+from .server import TradeNodeServer
+from .store.abstract import AbstractTradeStore
+from .store.file_store import FileStore
+from .watcher import Watcher
 
 __all__ = [
+    "verify",
+    "sign",
+    "public_key",
+    "multibase_ed25519",
+    "generate_keypair",
+    "did_document",
+    "TradeNodeServer",
+    "PolicyEngine",
+    "PolicyDSLError",
+    "FileStore",
+    "Ed25519Error",
+    "AsyncTradeNode",
+    "AbstractTradeStore",
+    "Watcher",
+    "SoftwareProvider",
+    "SignatureProvider",
+    "KeyringProvider",
+    "scan_text",
+    "ScanResult",
+    "SecurityViolationError",
+    "SecurityViolation",
+    "Tracer",
+    "Span",
+    "OTLPExporter",
+    "DeterministicTracer",
+    "DIDError",
+    "DID",
     "DEFAULT_FAKE_START",
     "EVENT_CATALOG",
     "EVENT_HASH_DOMAIN",

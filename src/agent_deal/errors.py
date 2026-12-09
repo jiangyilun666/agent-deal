@@ -380,5 +380,14 @@ class EngineInvariantError(EngineError):
     """The engine found the trade in a state it cannot legally process."""
 
 
+class SecurityViolationError(EngineError):
+    """A delivery was rejected by the prompt-injection sanitizer."""
+
+    def __init__(self, rule: str, excerpt: str) -> None:
+        self.rule = rule
+        self.excerpt = excerpt
+        super().__init__(f"delivery rejected by sanitizer rule {rule!r}: {excerpt!r}")
+
+
 class HashingError(AgentDealError):
     """Input handed to the hashing helpers does not have the required shape."""
