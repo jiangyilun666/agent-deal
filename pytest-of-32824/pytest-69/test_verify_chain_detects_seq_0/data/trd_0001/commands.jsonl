@@ -1,0 +1,2 @@
+{"command_id": "cmd_0001", "event_ids": ["evt_test_1"], "fingerprint": "2dabb2b534c2e3974c7b7fc7c290951fa6c2fe10f6f5594063ff2ea41fa48b9d", "idempotency_key": "cmd_0001"}
+{"command_id": "cmd_0002", "event_ids": ["evt_test_2"], "fingerprint": "d475df46de8e2d8d8bdbd516ee260e190a1801de6ad9a818d04c01dff580c3ac", "idempotency_key": "cmd_0002"}
