@@ -41,6 +41,7 @@ from .errors import (
     GuardViolation,
     HashingError,
     IdempotencyConflict,
+    IdentityMismatchError,
     InvalidTransition,
     LedgerCurrencyMismatch,
     LedgerError,
@@ -56,6 +57,8 @@ from .errors import (
     PredicateInfrastructureError,
     SchemaVersionError,
     SecurityViolationError,
+    SignatureVerificationError,
+    SigningRequiredError,
     StoreError,
     StoreSchemaError,
     UnknownEventType,
@@ -157,41 +160,19 @@ from .store import (
     fingerprint_of_draft,
 )
 
-__version__ = "1.0.0-rc.1"
+__version__ = "2.0.0"
 
 from .async_kernel import AsyncTradeNode
 from .crypto import Ed25519Error, generate_keypair, public_key, sign, verify
-from .dag import DAGError, DAGNode, DAGStore
-from .economics import (
-    InsufficientStake,
-    ReputationLedger,
-    StakingLedger,
-    StakingService,
-)
 from .merkle import InclusionProof, MerkleLog, verify_inclusion
 from .models.did import multibase_ed25519
 from .models.did_document import did_document
-from .net import (
-    GossipError,
-    GossipNode,
-    MessageError,
-    NodeIdentity,
-    PeerTrustStore,
-    ReplayGuard,
-    SignedMessage,
-    SignedTreeHead,
-    STHError,
-    TransparencyGossip,
-    sign_message,
-    sign_tree_head,
-    verify_message,
-)
+from .net import NodeIdentity, PeerTrustStore
 from .policy import PolicyDSLError, PolicyEngine
 from .server import TradeNodeServer
 from .snapshot import SnapshotEngine, TradeSnapshot
 from .store.abstract import AbstractTradeStore
 from .store.file_store import FileStore
-from .sync import CRDTEntry, CRDTEventStore, MergeResult
 from .trust import (
     KeyProvider,
     KMSInvalidKeyUsageError,
@@ -206,46 +187,28 @@ from .trust import (
 from .watcher import Watcher
 
 __all__ = [
+    "SignatureVerificationError",
+    "SigningRequiredError",
+    "IdentityMismatchError",
+    "verify_inclusion",
+    "MerkleLog",
+    "InclusionProof",
     "verify_event_signature",
     "signing_payload",
     "sign_event",
-    "verify_message",
-    "sign_message",
-    "SignedMessage",
-    "ReplayGuard",
     "PeerTrustStore",
     "NodeIdentity",
-    "MessageError",
-    "sign_tree_head",
-    "TransparencyGossip",
-    "STHError",
-    "SignedTreeHead",
-    "GossipNode",
-    "GossipError",
-    "DAGStore",
-    "DAGNode",
-    "DAGError",
-    "verify_inclusion",
     "SigningAlgorithmSpec",
     "MockGCPKMS",
     "MockAWSKMS",
-    "MerkleLog",
     "MessageType",
     "KMSValidationError",
     "KMSNotFoundError",
     "KMSInvalidSignature",
     "KMSInvalidKeyUsageError",
-    "InclusionProof",
     "TradeSnapshot",
-    "StakingService",
-    "StakingLedger",
     "SnapshotEngine",
-    "ReputationLedger",
-    "MergeResult",
     "KeyProvider",
-    "InsufficientStake",
-    "CRDTEventStore",
-    "CRDTEntry",
     "verify",
     "sign",
     "public_key",

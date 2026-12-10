@@ -1,5 +1,8 @@
 # Agent Settlement & Dispute Receipt Profile (SCITT Profile)
 
+> ⚠️ **本项目不是分布式共识网络，而是单节点的、基于 SCITT 的回执与争议状态机参考实现。**
+> 没有 validator set、没有 BFT、没有 P2P 同步层；所有事件单节点落库、签名、可外部锚定。
+
 > A **SCITT-shaped profile** for AI-agent settlement: verifiable delivery receipts and
 dispute resolution, with signed, append-only, externally-anchorable events.
 >
@@ -187,78 +190,6 @@ flowchart TB
 | 策略 | 表达式 DSL + AST 白名单（禁 import/属性/执行） | 恶意策略在注册期就拒绝，不在交易期 |
 | 接口 | JSON-RPC over HTTP + `/metrics` + `/traces` | Agent 走网络而不是 CLI；监控走标准协议 |
 
-## V5：无损合并、快照锚定、云原生 KMS
-
-V5 修掉 V4 的三个硬伤：合并丢事件、快照不可防内鬼、KMS 语义不对齐。
-
-```mermaid
-flowchart TB
-    subgraph Merge["CRDT 无损合并（补偿事务）"]
-        A["Replica A: fund(ma)"] --> LW["LWW 裁决<br/>(lamport, replica_id, event_id)"]
-        B["Replica B: fund(mb)"] --> LW
-        LW --> W["赢家 EscrowFunded(mb) 生效"]
-        LW --> C["败家 → CommandCompensated(ma)<br/>含败方 command_id"]
-        C --> BAL["总账平账：锁定 = 释放 + 退回<br/>零 command 丢失"]
-    end
-    subgraph Snap["快照锚定（Merkle 透明日志）"]
-        EV["事件哈希链"] --> ML["MerkleLog<br/>leaf = sha256(0x00 ‖ event_hash ‖ state_hash)"]
-        ML --> PF["InclusionProof（审计路径）"]
-        PF --> SN["Snapshot<br/>projection + state_hash + merkle_root + proof"]
-        SN --> LD["load()<br/>verify_inclusion + root 比对"]
-        LD -->|"不一致"| RJ["SnapshotTamperedError"]
-    end
-    subgraph KMS["硬件信任根（AWS/GCP 语义）"]
-        KP["KeyProvider<br/>create_key / describe_key / sign / verify"] --> AWS["MockAWSKMS"]
-        KP --> GCP["MockGCPKMS"]
-    end
-    Merge --> Snap
-```
-
-**三个关键机制**
-
-| 机制 | 实现 | 保证 |
-|---|---|---|
-| 补偿事务 | 败方事件 → `CommandCompensated` 事实事件（no-op，含败方 command_id） | 任何 command 都不会从账本里消失 |
-| 快照锚定 | 叶子 = `sha256(0x00 ‖ event_hash ‖ state_hash)`，加载时验证包含证明 + root | 伪造投影会改变 state_hash → 证明失败 |
-| 动态质押 | `TradeTerms.stake_bps` 单笔覆盖；`ReputationEngine` 按信誉给 2%~100% | 低信誉被迫 100% 质押 |
-
-## V6：Merkle DAG + P2P Gossip
-
-V6 把事件存储从线性链升级为**多父 Merkle DAG**，并加了一层真实 TCP 的 Gossip 网络。
-
-```mermaid
-flowchart LR
-    subgraph DAG["Merkle DAG（多父引用）"]
-        P["TradeProposed<br/>parents: [GENESIS]"] --> F1["EscrowFunded A<br/>parents: [P]"]
-        P --> F2["EscrowFunded C<br/>parents: [P]"]
-        F1 --> C1["CommandCompensated<br/>parents: [F1, F2]"]
-        F2 --> C1
-        C1 --> D["DeliverySubmitted<br/>parents: [F1, C1]"]
-    end
-    subgraph NET["P2P Gossip（asyncio TCP）"]
-        A["Node A"] <-->|"announce / request"| B["Node B"]
-        B <-->|"announce / request"| C["Node C"]
-        A -. "分区期间本地追加" .-> A2["fork"]
-        C -. "分区期间本地追加" .-> C2["fork"]
-    end
-    subgraph STH["Signed Tree Head"]
-        B --> S1["STH: (tree_size, root_hash) + Ed25519 签名"]
-        S1 -->|"gossip"| A
-        S1 -->|"gossip"| C
-        A --> S2["新节点: 向 2 个随机邻居比对 root"]
-    end
-    DAG --> NET
-```
-
-**三个核心机制**
-
-| 机制 | 实现 | 保证 |
-|---|---|---|
-| DAG 拓扑重放 | Kahn 算法，`(created_at, event_id)` 破平局 | 父节点永远先于子节点被应用 |
-| 节点哈希 | `sha256(canonical_json({event_hash, sorted(parents)}))` | 父列表换序是同一节点，改任一父即变哈希 |
-| Gossip 增量同步 | `announce` 推送节点 + `request` 拉取缺失父节点（Git fetch） | 分区恢复后自动补齐、最终一致 |
-| STH 广播 | `tree_size + root_hash` 用 Ed25519 签名后 gossip | 同尺寸不同 root = 检测到分裂视图 |
-
 ## 可选：联盟网络（P2P）
 
 身份与消息是密码学绑定的，但**没有共识层**：
@@ -273,6 +204,40 @@ flowchart LR
 > that was pseudo-consensus and it has been deleted. The honest model is single-node
 > event sourcing plus optional external anchoring (Merkle root / STH), which is what the
 > SCITT profile needs.
+
+## 如何独立复验
+
+你**不需要安装这个库**。拿到一份导出的 receipt 和公钥，按 [SPEC.md](SPEC.md) §6 就能验：
+
+```python
+# 1. 用任意 RFC 8785 (JCS) 实现重算事件哈希
+H = {k: v for k, v in event.items() if k in BUSINESS_FIELDS}
+if "signer_did" in event:            # 已签名事件把签名也纳入哈希
+    H |= {"signer_did": event["signer_did"], "actor_signature": event["actor_signature"]}
+expected = sha256(b"agent-deal/event/v1" + bytes.fromhex(event["prev_hash"]) + jcs(H))
+assert expected.hex() == event["hash"]
+
+# 2. 用 did:key 里的公钥验签（RFC 8032 Ed25519）
+payload = jcs({k: event[k] for k in ("trade_id", "event_type", "actor", "payload",
+                                     "command_id", "schema_version")})
+assert ed25519_verify(public_key_from_did(event["signer_did"]), payload,
+                      bytes.fromhex(event["actor_signature"]))
+
+# 3. 快照的 Merkle 根：对事件哈希做 RFC 6962 叶子/内部节点哈希后求根
+assert merkle_root([e["hash"] for e in events]) == snapshot["merkle_root"]
+```
+
+要点：
+
+| 规则 | 值 |
+|---|---|
+| 规范编码 | RFC 8785 (JCS)，键按 **UTF-16 code unit** 排序，整数 only |
+| 哈希域 | `sha256("agent-deal/event/v1" ‖ prev_hash ‖ jcs(H))` |
+| 签名域 | `jcs({trade_id, event_type, actor, payload, command_id, schema_version})` |
+| 签名算法 | Ed25519（RFC 8032），`signer_did` 里就是公钥 |
+| 快照 | 叶子 `sha256(0x00 ‖ event_hash ‖ state_hash)`，内部 `sha256(0x01 ‖ left ‖ right)` |
+
+**Fail-closed**：未签名、`signer_did ≠ actor.did`、验签失败——任一不满足，状态机直接拒绝该事件。
 
 ## Demo
 

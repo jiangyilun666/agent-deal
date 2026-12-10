@@ -22,8 +22,8 @@ SHA256_EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 SHA256_ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
 
-_BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
-_SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
+_BUYER_DID = "did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9"
+_SELLER_DID = "did:key:z6MkjvmQkbd8bo8ofJsGUdw3CDNey6Q2ZPhfhV7fApi4Rfww"
 
 def _envelope(**overrides: Any) -> dict[str, Any]:
     base: dict[str, Any] = {

@@ -32,6 +32,7 @@ from agent_deal.errors import (
     GuardViolation,
     PredicateInfrastructureError,
     SecurityViolationError,
+    SigningRequiredError,
 )
 from agent_deal.events.envelope import EventDraft, TradeEvent, sign_event
 from agent_deal.events.payloads import (
@@ -167,6 +168,7 @@ class TradeEngine:
         id_generator: EventIdGenerator,
         tracer: Tracer | None = None,
         signers: Mapping[str, Any] | None = None,
+        timeout_actor: Actor | None = None,
     ) -> None:
         self._store = store
         self._ledger = ledger
@@ -176,6 +178,7 @@ class TradeEngine:
         self._ids = id_generator
         self._tracer: Tracer = tracer if tracer is not None else DeterministicTracer()
         self._signers: Mapping[str, Any] = dict(signers or {})
+        self._timeout_actor: Actor = timeout_actor if timeout_actor is not None else _TIMEOUT_ACTOR
 
     # -- helpers -----------------------------------------------------------
 
@@ -185,10 +188,12 @@ class TradeEngine:
         The signature is part of the hashed envelope, so a later edit to the
         event breaks both the hash chain and the signature.
         """
-        if not self._signers:
-            return draft
         signer = self._signers.get(str(draft.actor.did))
-        return draft if signer is None else sign_event(draft, signer)
+        if signer is None:
+            raise SigningRequiredError(
+                f"no signing key for actor {draft.actor.did}; every event must be signed"
+            )
+        return sign_event(draft, signer)
 
     def _cmd_id(self, trade_id: str, command_id: str | None) -> str:
         return command_id if command_id is not None else self._ids.new_event_id(trade_id)
@@ -633,6 +638,6 @@ class TradeEngine:
             seller_bps=None,
             decided_at=self._clock.now(),
         )
-        actor = _TIMEOUT_ACTOR
+        actor = self._timeout_actor
         self._run_guards(view, actor, payload, command_id)
         self._append(view, actor, payload, command_id)

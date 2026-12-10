@@ -18,8 +18,7 @@ REPORT_CONTENT = b'{"failures":0,"total":12}'
 #: A valid 64-lowercase-hex artifact hash for deliver commands.
 ARTIFACT_HASH = "a" * 64
 
-BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
-SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
+from tests.factories import BUYER_DID, SELLER_DID  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

@@ -1,8 +1,14 @@
-"""Canonical JSON: encode deterministically, decode strictly.
+"""Canonical JSON: RFC 8785 (JCS) encoding, strict decoding.
 
-Encoding rules (see :func:`canonical_json`): keys sorted by code point, no
-insignificant whitespace, UTF-8, and a deliberately narrow value set -- no
-floats, no NaN/Infinity, no non-string keys.
+Encoding follows **RFC 8785 JSON Canonicalization Scheme (JCS)**: object keys
+are sorted by their **UTF-16 code units** (not code points), no insignificant
+whitespace, UTF-8 output, and a deliberately narrow value set -- no floats, no
+NaN/Infinity, no non-string keys.  Narrowing the number model is stricter than
+JCS allows, and it is what makes a signature portable across languages.
+
+Decoding mirrors the same narrowness (:func:`from_canonical_json`): duplicate
+keys, floats and non-finite numbers are rejected instead of being silently
+resolved, because every byte that reaches an event is hashed.
 
 Decoding mirrors the same narrowness (:func:`from_canonical_json`): duplicate
 keys, floats and non-finite numbers are rejected instead of being silently
@@ -45,13 +51,30 @@ def canonical_json(obj: Any) -> bytes:
     """
     normalized = _normalize(obj, path="$", depth=0)
     text = json.dumps(
-        normalized,
+        _sort_jcs(normalized),
         ensure_ascii=False,
         allow_nan=False,
-        sort_keys=True,
+        sort_keys=False,  # we sort by UTF-16 code units ourselves (RFC 8785 §3.2.3)
         separators=(",", ":"),
     )
     return text.encode("utf-8")
+
+
+def _utf16_key(key: str) -> bytes:
+    """Sort key per RFC 8785: compare UTF-16 code units, big-endian."""
+    return key.encode("utf-16-be")
+
+
+def _sort_jcs(value: Any) -> Any:
+    """Rebuild the tree with RFC 8785 key ordering."""
+    if isinstance(value, Mapping):
+        return {
+            key: _sort_jcs(value[key])
+            for key in sorted(value, key=_utf16_key)
+        }
+    if isinstance(value, list):
+        return [_sort_jcs(item) for item in value]
+    return value
 
 
 def from_canonical_json(data: bytes | str) -> Any:

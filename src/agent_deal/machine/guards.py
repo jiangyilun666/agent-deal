@@ -20,8 +20,11 @@ from agent_deal.errors import (
     DeliveryTooLate,
     DisputeWindowClosed,
     GuardViolation,
+    IdentityMismatchError,
     MissingMutualConsent,
     MissingRequiredEvidence,
+    SignatureVerificationError,
+    SigningRequiredError,
     VerificationTooLate,
 )
 from agent_deal.events.envelope import TradeEvent
@@ -245,3 +248,29 @@ def run_guards(transition: Transition, view: TradeView, event: TradeEvent) -> No
         except KeyError as exc:  # pragma: no cover - wiring bug, not user error
             raise KeyError(f"transition references unknown guard {name!r}") from exc
         guard(view, event)
+
+
+def verify_event_binding(event: TradeEvent) -> None:
+    """Fail closed unless the event is signed by the actor it claims.
+
+    This is the state-machine-level identity check: a buyer cannot publish an
+    event that says the seller did it, because the signature is checked against
+    the *actor's* did:key (and the did:key carries the public key).
+    """
+    from agent_deal.events.envelope import verify_event_signature
+
+    signer_did = getattr(event, "signer_did", "")
+    actor = getattr(event, "actor", None)
+    if not signer_did or not getattr(event, "actor_signature", ""):
+        raise SigningRequiredError(
+            f"event {getattr(event, 'event_id', '?')} is unsigned"
+        )
+    actor_did = str(actor.did) if actor is not None else ""
+    if signer_did != actor_did:
+        raise IdentityMismatchError(
+            f"signer {signer_did} is not the claimed actor {actor_did}"
+        )
+    if not verify_event_signature(event):
+        raise SignatureVerificationError(
+            f"signature does not verify for {getattr(event, 'event_id', '?')}"
+        )

@@ -24,6 +24,7 @@ __all__ = [
     "AlwaysPassPredicate",
     "FixedArbiter",
     "SandboxAttestationPredicate",
+    "ManifestBindingPredicate",
     "ManifestHashPredicate",
     "ManualArbiter",
     "PytestPredicate",
@@ -311,4 +312,58 @@ class SandboxAttestationPredicate:
             reason="",
             evidence_refs=(blob.sha256_hex,),
             metadata={"issuer": str(did)},
+        )
+
+
+class ManifestBindingPredicate:
+    """Bind every delivered artifact to the manifest digest (anti-swap).
+
+    A delivery can carry several artifacts; a receipt from a sandbox may only
+    vouch for one of them.  This predicate rejects the delivery unless *every*
+    artifact's sha256 is listed in the receipt's ``artifacts`` map and the
+    receipt's own ``manifest_sha256`` equals the delivery manifest -- so a
+    seller cannot swap a good artifact in for a bad one after the receipt was
+    signed.
+    """
+
+    name = "manifest.binding"
+    version = "1.0.0"
+    __test__ = False  # pytest must not collect this class as a test
+
+    def __init__(self, evidence_store: EvidenceStore) -> None:
+        self._evidence_store = evidence_store
+
+    def verify(
+        self, trade: TradeView, delivery: Delivery, evidence: Sequence[Evidence]
+    ) -> VerificationResult:
+        blobs = [item for item in evidence if item.kind == "sandbox_attestation"]
+        if not blobs:
+            raise PolicyContractError("no sandbox_attestation evidence was provided")
+        blob = blobs[0]
+        try:
+            raw = self._evidence_store.get(blob)
+        except EvidenceStoreError as exc:
+            raise PolicyContractError(f"attestation evidence cannot be read: {exc}") from exc
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise PolicyContractError(f"attestation is not valid JSON: {exc}") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("receipt"), dict):
+            raise PolicyContractError("attestation must carry a receipt object")
+        receipt = data["receipt"]
+        bound = receipt.get("artifacts")
+        if not isinstance(bound, dict):
+            raise PolicyContractError("receipt.artifacts must be a path -> sha256 map")
+        if data.get("artifact_sha256") != delivery.manifest_sha256:
+            return VerificationResult(
+                passed=False, reason="manifest_digest_mismatch", evidence_refs=(blob.sha256_hex,)
+            )
+        for artifact in delivery.artifacts:
+            if bound.get(artifact.path) != artifact.sha256:
+                return VerificationResult(
+                    passed=False, reason="artifact_not_bound", evidence_refs=(blob.sha256_hex,)
+                )
+        return VerificationResult(
+            passed=True, reason="", evidence_refs=(blob.sha256_hex,),
+            metadata={"bound": len(delivery.artifacts)},
         )

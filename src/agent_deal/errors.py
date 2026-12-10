@@ -380,6 +380,18 @@ class EngineInvariantError(EngineError):
     """The engine found the trade in a state it cannot legally process."""
 
 
+class SigningRequiredError(EngineError):
+    """An event reached the write path without a signature (fail-closed)."""
+
+
+class IdentityMismatchError(EngineError):
+    """The signer's did:key does not match the actor the event claims."""
+
+
+class SignatureVerificationError(EngineError):
+    """The actor signature does not verify against the signer's key."""
+
+
 class SecurityViolationError(EngineError):
     """A delivery was rejected by the prompt-injection sanitizer."""
 

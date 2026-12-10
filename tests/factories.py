@@ -9,6 +9,18 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from agent_deal.demo_keys import (
+    ARBITER_DID as demo_arbiter_did,
+)
+from agent_deal.demo_keys import (
+    BUYER_DID as demo_buyer_did,
+)
+from agent_deal.demo_keys import (
+    SELLER_DID as demo_seller_did,
+)
+from agent_deal.demo_keys import (
+    demo_signers,
+)
 from agent_deal.events import (
     ArbitrationDecided,
     DeliverySubmitted,
@@ -43,9 +55,12 @@ SHA_REPORT = "a" * 64
 SHA_MANIFEST = "b" * 64
 SHA_LOG = "c" * 64
 
-BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
-SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
-ARBITER_DID = "did:key:z6Mko5qvwwWLN238mgRZgjSRx2d1J1XzbhiyQ1jcfq13bvBj"
+# Actor identities are derived from fixed seeds so the tests can *sign* for
+# them: a did:key is self-certifying, so the private seed must exist somewhere.
+BUYER_DID = demo_buyer_did
+SELLER_DID = demo_seller_did
+ARBITER_DID = demo_arbiter_did
+SIGNERS = demo_signers()
 
 BUYER = Actor(Role.BUYER, DID.parse(BUYER_DID))
 SELLER = Actor(Role.SELLER, DID.parse(SELLER_DID))

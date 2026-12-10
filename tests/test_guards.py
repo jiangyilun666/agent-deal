@@ -46,8 +46,8 @@ from tests.factories import (
 DELIVERED_AT = NOW + timedelta(minutes=5)
 
 
-_BUYER_DID = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
-_SELLER_DID = "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
+_BUYER_DID = "did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9"
+_SELLER_DID = "did:key:z6MkjvmQkbd8bo8ofJsGUdw3CDNey6Q2ZPhfhV7fApi4Rfww"
 
 def _delivered_stream(**term_overrides: Any) -> list[TradeEvent]:
     """proposed -> evidence -> funded -> delivered, every guard satisfied."""

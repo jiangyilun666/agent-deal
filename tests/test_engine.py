@@ -67,7 +67,13 @@ def make_engine(tmp_path: Path):
         "fixed.split", "1.0.0",
         lambda: FixedArbiter(ArbitrationAction.SPLIT, seller_bps=4000),
     )
-    engine = TradeEngine(store, ledger, evidence_store, registry, clock, ids)
+    from agent_deal.demo_keys import TIMEOUT_ACTOR
+    from tests.factories import SIGNERS
+
+    engine = TradeEngine(
+        store, ledger, evidence_store, registry, clock, ids,
+        signers=SIGNERS, timeout_actor=TIMEOUT_ACTOR,
+    )
     return engine, store, ledger, evidence_store, registry, clock, ids
 
 

@@ -97,8 +97,8 @@ def _propose_args(
 ) -> list[str]:
     return [
         "propose", "--trade-id", "trd_1", "--buyer",
-        "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8",
-        "--seller", "did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i",
+        "did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9",
+        "--seller", "did:key:z6MkjvmQkbd8bo8ofJsGUdw3CDNey6Q2ZPhfhV7fApi4Rfww",
         "--amount", "12000", "--currency", "USD",
         "--verification-policy", verification, "--arbitration-policy", arbitration,
         *extra,

@@ -261,3 +261,33 @@ class MockGCPKMS(KeyProvider):
             raise KMSValidationError("signature is required")
         return self._keys.verify(name, _unb64(digest["sha256"]), _unb64(request["signature"]))
 
+
+
+class RevocationList:
+    """A minimal key-revocation list (CRL).
+
+    Each revocation records the instant the key stopped being valid; a verifier
+    checks a signature against the key that was valid **at the event's
+    timestamp**, not the current one.  This is deliberately tiny: a real CRL
+    would be signed and distributed, not just held in memory.
+    """
+
+    __slots__ = ("_revoked_at",)
+
+    def __init__(self) -> None:
+        self._revoked_at: dict[str, int] = {}
+
+    def revoke(self, key_id: str, *, effective_at: int) -> None:
+        if not isinstance(key_id, str) or not key_id:
+            raise KMSValidationError("key_id must be a non-empty string")
+        if isinstance(effective_at, bool) or not isinstance(effective_at, int):
+            raise KMSValidationError("effective_at must be an int (unix ms)")
+        self._revoked_at[key_id] = effective_at
+
+    def is_revoked(self, key_id: str, *, at: int) -> bool:
+        """True if ``key_id`` was revoked at or before ``at``."""
+        revoked = self._revoked_at.get(key_id)
+        return revoked is not None and at >= revoked
+
+    def valid_at(self, key_id: str, *, at: int) -> bool:
+        return not self.is_revoked(key_id, at=at)

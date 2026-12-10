@@ -1,3 +1,30 @@
+## [2.0.0] - 2026-12-10
+
+### Changed (breaking)
+
+- **Protocol/spec separation**: `SPEC.md` is now normative (event envelope,
+  TradeTerms, Receipt, hash/signature domains); the Python package is a
+  reference implementation.
+- **RFC 8785 (JCS)** canonical encoding: object keys sort by UTF-16 code units.
+- **Fail-closed signing**: every event must carry `signer_did` + `actor_signature`;
+  the engine refuses to write without a key, and `verify_event_binding()` rejects
+  unsigned events, signer/actor mismatches (`IdentityMismatchError`) and bad
+  signatures (`SignatureVerificationError`).
+- **Deterministic demo keyring** (`demo_keys.py`) so the CLI and tests can sign;
+  production keys belong in an HSM / KMS.
+
+### Added
+
+- `ManifestBindingPredicate` (anti-swap: every artifact bound to the receipt).
+- `RevocationList` (CRL) in `trust/kms.py`.
+- "如何独立复验" section in README: verify a receipt with no library, JCS only.
+
+### Removed
+
+- `dag.py`, `sync/crdt.py`, `net/gossip.py`, `net/sth.py`, `net/message.py`,
+  `economics/staking.py` and their tests (no consensus / P2P layer).
+- README V5/V6 sections.
+
 ## [1.0.0-rc.1] - 2026-12-10
 
 ### Changed (breaking)

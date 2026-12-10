@@ -7,17 +7,17 @@
 | 状态 | REFUNDED |
 | 版本 | 5 |
 | 金额 | 12000 USD |
-| 状态哈希 | c606f4d5fc6ea782e41f0881add08a394eb5279673c5e092f15342acfa0b1fe5 |
+| 状态哈希 | 6de65126cad1361a1bb1651e50d6a9ec7f325b34583adfb5e4a69ddfb9157a75 |
 
 ## 状态时间线
 
 | seq | 事件 | actor | 时间 |
 |---|---|---|---|
-| 1 | TradeProposed | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
-| 2 | EscrowFunded | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
-| 3 | DeliverySubmitted | did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i | 2024-01-01T00:00:00.000000Z |
-| 4 | VerificationFailed | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
-| 5 | ArbitrationDecided | did:key:z6MkkppMDo9jWMzAMjswSRSHYWAtxys8q5xpjYvtKs3qZ6YC | 2024-01-01T00:00:00.000000Z |
+| 1 | TradeProposed | did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9 | 2024-01-01T00:00:00.000000Z |
+| 2 | EscrowFunded | did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9 | 2024-01-01T00:00:00.000000Z |
+| 3 | DeliverySubmitted | did:key:z6MkjvmQkbd8bo8ofJsGUdw3CDNey6Q2ZPhfhV7fApi4Rfww | 2024-01-01T00:00:00.000000Z |
+| 4 | VerificationFailed | did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9 | 2024-01-01T00:00:00.000000Z |
+| 5 | ArbitrationDecided | did:key:z6MkhVcdx8KznZk87x4JZsqiMMr3FP9BaqDpJzA6zSrSgqRg | 2024-01-01T00:00:00.000000Z |
 
 ## 账本流水
 
@@ -36,4 +36,4 @@
 | 钱在哪 | 悬在通道里，靠人肉对账 | escrow 0 USD |
 | 争议何时截止 | 没有截止，无限期拖 | 无争议 |
 | 谁裁决 | 谁声音大谁赢 | manual |
-| 事后复盘 | 聊天记录翻不到 | 5 个事件，state_hash c606f4d5fc6ea782… |
+| 事后复盘 | 聊天记录翻不到 | 5 个事件，state_hash 6de65126cad1361a… |

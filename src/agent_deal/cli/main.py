@@ -28,6 +28,7 @@ from pathlib import Path
 
 from agent_deal.canonical import canonical_json
 from agent_deal.clock import Clock, FakeClock, SystemClock
+from agent_deal.demo_keys import ARBITER_DID, TIMEOUT_ACTOR, demo_signers
 from agent_deal.engine import TickResult, TradeEngine, repair_ledger_from_events
 from agent_deal.errors import (
     AgentDealError,
@@ -88,9 +89,7 @@ EXIT_CONCURRENCY = 5
 EXIT_INFRASTRUCTURE = 6
 EXIT_UNCLASSIFIED = 10
 
-_ARBITER = Actor(
-    Role.ARBITER, DID.parse("did:key:z6MkkppMDo9jWMzAMjswSRSHYWAtxys8q5xpjYvtKs3qZ6YC")
-)
+_ARBITER = Actor(Role.ARBITER, DID.parse(ARBITER_DID))
 
 #: Window defaults (seconds): dispute 24h, delivery 24h, verification 72h, settlement 72h.
 DEFAULT_DISPUTE_WINDOW = 86400
@@ -164,7 +163,10 @@ def _build(args: argparse.Namespace) -> _Components:
         repair_ledger_from_events(store.load_events(trade_id), ledger)
     evidence_store = EvidenceStore(Path(args.db).with_suffix(".evidence"), clock=clock, index=store)
     registry = _build_registry(evidence_store)
-    engine = TradeEngine(store, ledger, evidence_store, registry, clock, engine_ids)
+    engine = TradeEngine(
+        store, ledger, evidence_store, registry, clock, engine_ids,
+        signers=demo_signers(), timeout_actor=TIMEOUT_ACTOR,
+    )
     return _Components(engine, store, ledger, evidence_store, registry, clock)
 
 

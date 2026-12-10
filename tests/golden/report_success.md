@@ -7,18 +7,18 @@
 | 状态 | SETTLED |
 | 版本 | 6 |
 | 金额 | 12000 USD |
-| 状态哈希 | 3c97c81156abd3384a502dba6c3b389b047bb723a3405635590c361ff3c20fc6 |
+| 状态哈希 | 9da0835727d8fd3ff1565ee98472875d933b2aa07bce715cbf9ea1d6a07d4cca |
 
 ## 状态时间线
 
 | seq | 事件 | actor | 时间 |
 |---|---|---|---|
-| 1 | TradeProposed | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
-| 2 | EscrowFunded | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
-| 3 | DeliverySubmitted | did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i | 2024-01-01T00:00:00.000000Z |
-| 4 | EvidenceAttached | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
-| 5 | VerificationPassed | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
-| 6 | SettlementReleased | did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8 | 2024-01-01T00:00:00.000000Z |
+| 1 | TradeProposed | did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9 | 2024-01-01T00:00:00.000000Z |
+| 2 | EscrowFunded | did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9 | 2024-01-01T00:00:00.000000Z |
+| 3 | DeliverySubmitted | did:key:z6MkjvmQkbd8bo8ofJsGUdw3CDNey6Q2ZPhfhV7fApi4Rfww | 2024-01-01T00:00:00.000000Z |
+| 4 | EvidenceAttached | did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9 | 2024-01-01T00:00:00.000000Z |
+| 5 | VerificationPassed | did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9 | 2024-01-01T00:00:00.000000Z |
+| 6 | SettlementReleased | did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9 | 2024-01-01T00:00:00.000000Z |
 
 ## 账本流水
 
@@ -37,4 +37,4 @@
 | 钱在哪 | 悬在通道里，靠人肉对账 | escrow 0 USD |
 | 争议何时截止 | 没有截止，无限期拖 | 无争议 |
 | 谁裁决 | 谁声音大谁赢 | 无裁决 |
-| 事后复盘 | 聊天记录翻不到 | 6 个事件，state_hash 3c97c81156abd338… |
+| 事后复盘 | 聊天记录翻不到 | 6 个事件，state_hash 9da0835727d8fd3f… |

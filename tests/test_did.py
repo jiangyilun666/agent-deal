@@ -6,7 +6,7 @@ import pytest
 
 from agent_deal import DID, DIDError
 
-VALID_KEY = "did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
+VALID_KEY = "did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9"
 
 
 def test_parse_valid_did_key() -> None:
