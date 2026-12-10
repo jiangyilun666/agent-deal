@@ -52,6 +52,23 @@ the event envelope does not change.
 
 **一句话边界**：本项目的输出是**状态与证据**，不是**资金**。
 
+## Limitations
+
+- **Single-node reference implementation.** There is no validator set, BFT, P2P
+  sync, or membership service. A gateway/operator must add network-level
+  authentication, authorization, and availability guarantees.
+- **No real money movement.** The only bundled ledger is `MockLedger`, an
+  in-memory accounting view; it does not persist across process restarts and is
+  rebuilt from events. There is no bank, chain, or payment-rail integration.
+- **Merkle anchoring is local/offline.** `anchor export` exports a root and a
+  signed tree head; `anchor verify` checks file consistency and the signature.
+  It does not prove that a public transparency log has accepted the root.
+- **Cryptography is a reference implementation.** Pure-Python Ed25519 is not
+  constant-time; production keys belong behind an HSM/KMS/`cryptography`-backed
+  `KeyProvider`.
+- **SQLite is the only bundled store.** Concurrency and durability are local
+  process/SQLite properties, not distributed consensus properties.
+
 ## 它是什么
 
 1. 一笔 Agent 交易的完整生命周期：`PROPOSED → ESCROWED → DELIVERED → VERIFIED → SETTLED`，失败分支进 `DISPUTED`，由 Arbiter 输出 `release / refund / split`。
@@ -289,6 +306,34 @@ python -m agent_deal demo --scenario timeout
   audit          trd_1: chain_ok=True evidence_ok=True ledger_ok=True
   audit          1 trade(s), 1 healthy, 0 anomalous
 ```
+
+## Full-stack demo and explicit mocks
+
+`examples/run_full_stack_demo.py` exercises the real library path
+(`agent-contract` → `agent-sandbox` receipt → `agent-supply` signature →
+`agent-deal` predicate → settlement), but it is still a **demo**, not a
+production deployment. The following parts are intentionally mocked or
+hard-coded:
+
+- **Money is mocked.** `MockLedger` is an in-memory accounting view. No real
+  funds, payment rail, bank, chain, or clearing system is involved.
+- **Signers are demo keys.** Buyer, seller, arbiter, and timeout actor use the
+  deterministic test keyring in `agent_deal/demo_keys.py`; the issuer keypair is
+  generated in-process with the reference Ed25519 implementation. These keys
+  are test fixtures, not HSM/KMS production keys.
+- **Execution is logical, not kernel-isolated.** The demo passes
+  `SandboxPolicy(allow_degraded=True)`; on this host the sandbox reports a
+  `logical-vfs-fallback` backend. It exercises AST/bytecode checks, the memory
+  VFS, credential masking, and receipts, not VM/gVisor/seccomp isolation.
+- **Timestamps and identifiers are fixed.** `issued_at` is a fixed demo
+  timestamp; trade/delivery IDs, the 12000 USD amount, and the source file are
+  hard-coded so output is reproducible.
+- **State is local and disposable.** SQLite, the CAS directory, the temporary
+  workspace, and the in-memory ledger live under a temporary directory; nothing
+  is published to a network or transparency log. The snapshot in the demo is
+  not anchored to an external Merkle log.
+- **The contract is a local JSON document.** `agent-contract` parses it; no MCP
+  network transport is exercised.
 
 ## Report
 
