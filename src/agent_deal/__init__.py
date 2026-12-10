@@ -81,6 +81,9 @@ from .events import (
     TradeProposed,
     VerificationFailed,
     VerificationPassed,
+    sign_event,
+    signing_payload,
+    verify_event_signature,
 )
 from .evidence import Evidence, EvidenceIndex, EvidenceStore
 from .hashing import (
@@ -154,7 +157,7 @@ from .store import (
     fingerprint_of_draft,
 )
 
-__version__ = "0.7.0"
+__version__ = "1.0.0-rc.1"
 
 from .async_kernel import AsyncTradeNode
 from .crypto import Ed25519Error, generate_keypair, public_key, sign, verify
@@ -169,10 +172,6 @@ from .merkle import InclusionProof, MerkleLog, verify_inclusion
 from .models.did import multibase_ed25519
 from .models.did_document import did_document
 from .net import (
-    BFTConfirmation,
-    BFTGate,
-    ConsensusEngine,
-    ConsensusError,
     GossipError,
     GossipNode,
     MessageError,
@@ -182,9 +181,7 @@ from .net import (
     SignedMessage,
     SignedTreeHead,
     STHError,
-    TransactionProposal,
     TransparencyGossip,
-    VoteSignature,
     sign_message,
     sign_tree_head,
     verify_message,
@@ -209,19 +206,16 @@ from .trust import (
 from .watcher import Watcher
 
 __all__ = [
+    "verify_event_signature",
+    "signing_payload",
+    "sign_event",
     "verify_message",
     "sign_message",
-    "VoteSignature",
-    "TransactionProposal",
     "SignedMessage",
     "ReplayGuard",
     "PeerTrustStore",
     "NodeIdentity",
     "MessageError",
-    "ConsensusError",
-    "ConsensusEngine",
-    "BFTGate",
-    "BFTConfirmation",
     "sign_tree_head",
     "TransparencyGossip",
     "STHError",

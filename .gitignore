@@ -26,3 +26,12 @@ demo-out/
 .DS_Store
 tmp*/
 target/
+
+# transient test / tooling artefacts (never commit these)
+tmp*/
+agent-deal-fuzz-*/
+agent-deal-golden-*/
+pip-*
+.hypothesis/
+pytest-of-*/
+agent-deal-demo-*/

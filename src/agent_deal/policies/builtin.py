@@ -6,9 +6,11 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
+from agent_deal.canonical import canonical_json
 from agent_deal.errors import EvidenceStoreError, ManualArbiterPendingError, PolicyContractError
 from agent_deal.evidence.models import Evidence
 from agent_deal.evidence.store import EvidenceStore
+from agent_deal.models.did import DID, DIDError
 from agent_deal.models.enums import ArbitrationAction
 from agent_deal.models.state import Delivery, Dispute, TradeView
 from agent_deal.policies.protocol import (
@@ -21,6 +23,7 @@ __all__ = [
     "AlwaysFailPredicate",
     "AlwaysPassPredicate",
     "FixedArbiter",
+    "SandboxAttestationPredicate",
     "ManifestHashPredicate",
     "ManualArbiter",
     "PytestPredicate",
@@ -217,4 +220,95 @@ class PytestPredicate:
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         raise NotImplementedError(
             "PytestPredicate executes the delivered code and is out of scope for P4"
+        )
+
+
+class SandboxAttestationPredicate:
+    """Pass only on a **signed** sandbox attestation receipt.
+
+    The ``test_report`` predicate trusts a JSON the seller wrote.  This one
+    trusts a receipt an *independent* sandbox issuer signed:
+
+        {"artifact_sha256": "<64 hex>", "issuer_did": "did:key:...",
+         "tool": "agent-sandbox", "receipt": {...}, "issued_at": "...",
+         "signature": "<128 hex>"}
+
+    It checks the artifact digest against the delivery manifest, checks the
+    issuer is on the allow-list, and verifies the Ed25519 signature over the
+    canonical receipt.
+    """
+
+    name = "sandbox.attestation"
+    version = "1.0.0"
+    __test__ = False  # pytest must not collect this class as a test
+
+    def __init__(
+        self,
+        evidence_store: EvidenceStore,
+        *,
+        allowed_issuers: Sequence[str],
+        tool: str = "agent-sandbox",
+    ) -> None:
+        if not allowed_issuers:
+            raise ValueError("allowed_issuers must not be empty")
+        self._evidence_store = evidence_store
+        self._allowed = frozenset(str(DID.parse(item)) for item in allowed_issuers)
+        self._tool = tool
+
+    def verify(
+        self, trade: TradeView, delivery: Delivery, evidence: Sequence[Evidence]
+    ) -> VerificationResult:
+        blobs = [item for item in evidence if item.kind == "sandbox_attestation"]
+        if not blobs:
+            raise PolicyContractError("no sandbox_attestation evidence was provided")
+        blob = blobs[0]
+        try:
+            raw = self._evidence_store.get(blob)
+        except EvidenceStoreError as exc:
+            raise PolicyContractError(f"attestation evidence cannot be read: {exc}") from exc
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise PolicyContractError(f"attestation is not valid JSON: {exc}") from exc
+        if not isinstance(data, dict):
+            raise PolicyContractError("attestation must be a JSON object")
+
+        for field in ("artifact_sha256", "issuer_did", "tool", "receipt", "signature"):
+            if field not in data:
+                raise PolicyContractError(f"attestation is missing {field!r}")
+        if data["tool"] != self._tool:
+            raise PolicyContractError(f"attestation tool must be {self._tool!r}")
+        if data["artifact_sha256"] != delivery.manifest_sha256:
+            return VerificationResult(
+                passed=False, reason="artifact_digest_mismatch", evidence_refs=(blob.sha256_hex,)
+            )
+
+        issuer = data["issuer_did"]
+        if not isinstance(issuer, str):
+            raise PolicyContractError("attestation issuer_did must be a string")
+        try:
+            did = DID.parse(issuer)
+        except DIDError as exc:
+            raise PolicyContractError(f"attestation issuer is not a DID: {exc}") from exc
+        if str(did) not in self._allowed:
+            return VerificationResult(
+                passed=False, reason="issuer_not_allowed", evidence_refs=(blob.sha256_hex,)
+            )
+
+        signature_hex = data["signature"]
+        try:
+            signature = bytes.fromhex(str(signature_hex))
+        except ValueError as exc:
+            raise PolicyContractError("attestation signature is not hex") from exc
+        payload = canonical_json({k: v for k, v in data.items() if k != "signature"})
+        if not did.verify(payload, signature):
+            return VerificationResult(
+                passed=False, reason="bad_attestation_signature", evidence_refs=(blob.sha256_hex,)
+            )
+
+        return VerificationResult(
+            passed=True,
+            reason="",
+            evidence_refs=(blob.sha256_hex,),
+            metadata={"issuer": str(did)},
         )

@@ -283,6 +283,8 @@ class SqliteStore:
             schema_version=draft.schema_version,
             trace_id=draft.trace_id,
             span_id=draft.span_id,
+            signer_did=draft.signer_did,
+            actor_signature=draft.actor_signature,
         )
         global_seq = self._insert_event(event)
 

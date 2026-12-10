@@ -1,3 +1,24 @@
+## [1.0.0-rc.1] - 2026-12-10
+
+### Changed (breaking)
+
+- **Scope narrowed**: the project is now the *Agent Settlement & Dispute Receipt Profile
+  (SCITT Profile)* -- verifiable state around a payment, not a payment rail.
+- **Event non-repudiation**: `TradeEvent` gains `signer_did` + `actor_signature`, both part
+  of the hashed envelope. The engine signs each event with the actor's did:key when a
+  signer is configured. Legacy unsigned events keep the old hash domain.
+- **Pseudo-consensus removed**: `net/consensus.py` (BFTGate + 2/3 multisig, no validator
+  set) is deleted. The honest model is single-node event sourcing + optional external
+  anchoring.
+- **Full-stack integration**: `SandboxAttestationPredicate` verifies a signed
+  `agent-sandbox` receipt, and `examples/run_full_stack_demo.py` chains
+  agent-contract -> agent-supply -> agent-sandbox -> agent-deal for real.
+
+### Fixed
+
+- Repository hygiene: temp/golden/pip artefacts untracked and git-ignored
+  (840 tracked files -> 163).
+
 # Changelog
 
 All notable changes to this project are documented here. The format follows

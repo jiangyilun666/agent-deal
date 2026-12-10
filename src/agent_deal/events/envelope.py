@@ -16,6 +16,7 @@ they just do not change the chain's meaning.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -26,9 +27,18 @@ from agent_deal.events.catalog import decode_payload, payload_class
 from agent_deal.events.payloads import PayloadBase
 from agent_deal.hashing import GENESIS_PREV_HASH, event_hash, is_hex_digest
 from agent_deal.models.actors import Actor
+from agent_deal.models.did import DID, DIDError
 from agent_deal.models.state import format_event_time, parse_event_time
 
-__all__ = ["SCHEMA_VERSION", "SUPPORTED_SCHEMA_VERSIONS", "EventDraft", "TradeEvent"]
+__all__ = [
+    "SCHEMA_VERSION",
+    "SUPPORTED_SCHEMA_VERSIONS",
+    "EventDraft",
+    "TradeEvent",
+    "sign_event",
+    "signing_payload",
+    "verify_event_signature",
+]
 
 SCHEMA_VERSION = 2
 SUPPORTED_SCHEMA_VERSIONS = (1, 2)
@@ -48,6 +58,8 @@ _ENVELOPE_FIELDS = frozenset(
         "command_id",
         "trace_id",
         "span_id",
+        "signer_did",
+        "actor_signature",
         "prev_hash",
         "hash",
         "schema_version",
@@ -87,6 +99,51 @@ def _opt_hex(value: object, size: int, field_name: str) -> str:
     return value
 
 
+_SIGNATURE_HEX_LEN = 128
+
+
+def _opt_did(value: object, field_name: str) -> str:
+    if not isinstance(value, str):
+        raise TypeError(f"{field_name} must be str, got {type(value).__name__}")
+    if value == "":
+        return value
+    try:
+        DID.parse(value)
+    except DIDError as exc:
+        raise ValueError(f"{field_name} must be a valid DID or empty") from exc
+    return value
+
+
+def _opt_signature(value: object, field_name: str) -> str:
+    if not isinstance(value, str):
+        raise TypeError(f"{field_name} must be str, got {type(value).__name__}")
+    if value == "":
+        return value
+    if len(value) != _SIGNATURE_HEX_LEN or any(c not in "0123456789abcdef" for c in value):
+        raise ValueError(
+            f"{field_name} must be {_SIGNATURE_HEX_LEN} lowercase hex characters or empty"
+        )
+    return value
+
+
+#: The fields a signature covers: the command's business identity.
+#: ``event_id`` / ``seq`` / ``created_at`` / ``prev_hash`` are assigned by the
+#: store at append time, so the actor signs what the actor controls.
+_SIGNATURE_FIELDS = (
+    "trade_id",
+    "event_type",
+    "actor",
+    "payload",
+    "command_id",
+    "schema_version",
+)
+
+
+def signing_payload(envelope: dict[str, Any]) -> bytes:
+    """The bytes an actor signs: trade + action + payload + command id."""
+    return canonical_json({key: envelope[key] for key in _SIGNATURE_FIELDS})
+
+
 def _validate(
     *,
     event_id: str,
@@ -99,6 +156,8 @@ def _validate(
     command_id: str,
     trace_id: str,
     span_id: str,
+    signer_did: str,
+    actor_signature: str,
     prev_hash: str,
     schema_version: int,
 ) -> None:
@@ -119,10 +178,37 @@ def _validate(
     _require_id(command_id, "command_id")
     _opt_hex(trace_id, TRACE_ID_HEX_LEN, "trace_id")
     _opt_hex(span_id, SPAN_ID_HEX_LEN, "span_id")
+    _opt_did(signer_did, "signer_did")
+    _opt_signature(actor_signature, "actor_signature")
     if not is_hex_digest(prev_hash):
         raise ValueError("prev_hash must be a 64-character lowercase hex digest")
     if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise SchemaVersionError(SCHEMA_VERSION, schema_version)
+
+
+def _hashable(event: Any) -> dict[str, Any]:
+    """The hashed subset: business facts, plus the signature when present.
+
+    Legacy (unsigned) events keep the pre-signature hash domain, so an old chain
+    keeps verifying; a signed event hashes its ``signer_did``/``actor_signature``
+    too, making the signature tamper-evident.
+    """
+    envelope: dict[str, Any] = {
+        "event_id": event.event_id,
+        "trade_id": event.trade_id,
+        "seq": event.seq,
+        "event_type": event.event_type,
+        "actor": event.actor.to_dict(),
+        "payload": event.payload.to_dict(),
+        "created_at": format_event_time(event.created_at),
+        "command_id": event.command_id,
+        "prev_hash": event.prev_hash,
+        "schema_version": event.schema_version,
+    }
+    if event.signer_did or event.actor_signature:
+        envelope["signer_did"] = event.signer_did
+        envelope["actor_signature"] = event.actor_signature
+    return envelope
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,6 +227,8 @@ class EventDraft:
     schema_version: int = SCHEMA_VERSION
     trace_id: str = ""
     span_id: str = ""
+    signer_did: str = ""
+    actor_signature: str = ""
 
     def __post_init__(self) -> None:
         _validate(
@@ -154,9 +242,14 @@ class EventDraft:
             command_id=self.command_id,
             trace_id=self.trace_id,
             span_id=self.span_id,
+            signer_did=self.signer_did,
+            actor_signature=self.actor_signature,
             prev_hash=self.prev_hash,
             schema_version=self.schema_version,
         )
+
+    def hashable_envelope(self) -> dict[str, Any]:
+        return _hashable(self)
 
     def to_event(self) -> TradeEvent:
         """Materialize the stored form, computing its hash."""
@@ -173,6 +266,8 @@ class EventDraft:
             schema_version=self.schema_version,
             trace_id=self.trace_id,
             span_id=self.span_id,
+            signer_did=self.signer_did,
+            actor_signature=self.actor_signature,
         )
 
 
@@ -194,6 +289,8 @@ class TradeEvent:
     global_seq: int | None = None
     trace_id: str = ""
     span_id: str = ""
+    signer_did: str = ""
+    actor_signature: str = ""
 
     def __post_init__(self) -> None:
         _validate(
@@ -207,6 +304,8 @@ class TradeEvent:
             command_id=self.command_id,
             trace_id=self.trace_id,
             span_id=self.span_id,
+            signer_did=self.signer_did,
+            actor_signature=self.actor_signature,
             prev_hash=self.prev_hash,
             schema_version=self.schema_version,
         )
@@ -220,19 +319,7 @@ class TradeEvent:
         object.__setattr__(self, "hash", event_hash(self.hashable_envelope()))
 
     def hashable_envelope(self) -> dict[str, Any]:
-        """The hashed subset: business facts only (no telemetry, no hash/global_seq)."""
-        return {
-            "event_id": self.event_id,
-            "trade_id": self.trade_id,
-            "seq": self.seq,
-            "event_type": self.event_type,
-            "actor": self.actor.to_dict(),
-            "payload": self.payload.to_dict(),
-            "created_at": format_event_time(self.created_at),
-            "command_id": self.command_id,
-            "prev_hash": self.prev_hash,
-            "schema_version": self.schema_version,
-        }
+        return _hashable(self)
 
     def persisted_envelope(self) -> dict[str, Any]:
         """What a store writes: the hashed subset plus telemetry."""
@@ -268,6 +355,13 @@ class TradeEvent:
         elif version != SCHEMA_VERSION:
             actual = version if isinstance(version, int) else -1
             raise SchemaVersionError(SCHEMA_VERSION, actual)
+        # A pre-signature event has no signature fields; default them to empty
+        # so the old envelope still decodes (the hash stays the old domain).
+        data = {
+            **data,
+            "signer_did": data.get("signer_did", ""),
+            "actor_signature": data.get("actor_signature", ""),
+        }
         mapping = strict_mapping(data, _ENVELOPE_FIELDS, "$event")
         event_type = mapping["event_type"]
         payload = decode_payload(event_type, mapping["payload"])
@@ -282,6 +376,8 @@ class TradeEvent:
             command_id=mapping["command_id"],
             trace_id=mapping["trace_id"],
             span_id=mapping["span_id"],
+            signer_did=mapping["signer_did"],
+            actor_signature=mapping["actor_signature"],
             prev_hash=mapping["prev_hash"],
             hash="",  # derived; the constructor recomputes it
             schema_version=version,
@@ -291,3 +387,23 @@ class TradeEvent:
     @classmethod
     def from_canonical_json(cls, data: bytes | str) -> TradeEvent:
         return cls.from_dict(from_canonical_json(data))
+
+
+def sign_event(draft: EventDraft, identity: Any) -> EventDraft:
+    """Return a copy of ``draft`` signed by ``identity`` (a did:key holder)."""
+    signature = identity.sign(signing_payload(draft.hashable_envelope()))
+    return dataclasses.replace(
+        draft, signer_did=str(identity.did), actor_signature=signature.hex()
+    )
+
+
+def verify_event_signature(event: TradeEvent) -> bool:
+    """True iff the event carries a valid signature from ``signer_did``."""
+    if not event.signer_did or not event.actor_signature:
+        return False
+    try:
+        did = DID.parse(event.signer_did)
+        signature = bytes.fromhex(event.actor_signature)
+    except (DIDError, ValueError):
+        return False
+    return did.verify(signing_payload(event.hashable_envelope()), signature)

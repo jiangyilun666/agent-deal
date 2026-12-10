@@ -1,9 +1,36 @@
-# agent-deal
+# Agent Settlement & Dispute Receipt Profile (SCITT Profile)
 
-> 面向 Agent 之间交易的可验证托管与争议解决**状态机**。
-> 它不搬钱、不建链、不养 Agent，只回答一件事：**这笔交易现在处于什么状态、凭什么是这个状态、谁有权让它往前走。**
+> A **SCITT-shaped profile** for AI-agent settlement: verifiable delivery receipts and
+dispute resolution, with signed, append-only, externally-anchorable events.
+>
+> It does not move money, does not build a chain, does not run agents. It answers one
+> question: **what state is this deal in, why is it in that state, and who is allowed to
+> move it forward** — with every answer attributable to a key.
 
-版本 `0.7.0` · 状态：**V7 零信任联盟网络**（did:key 身份 / 签名消息 / 长连接心跳 / BFT 多签）
+版本 `1.0.0-rc.1` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
+
+## Scope: 支付前后，不是支付本身
+
+**We do not touch payments.** Payment rails (x402, cards, banks, stablecoins) are
+someone else's layer. What this profile covers is the **verifiable state around a
+payment**:
+
+- before payment: the agreement (terms, deadlines, policies) is a signed, replayable fact;
+- after payment: the delivery is a signed receipt, and the settlement/release/refund is a
+  signed decision that no party can later deny;
+- when it goes wrong: a dispute is a signed event, and arbitration is a signed outcome.
+
+So: **payments = x402; the receipt, the state machine and the dispute trail = this repo.**
+
+## Cryptography honesty
+
+The Ed25519 implementation in `crypto/ed25519.py` is a **reference implementation**
+(RFC 8032 vectors, pure Python, easy to audit). It is **not constant-time** and it is
+**not a production signer**. For anything that must resist side channels, put a real
+HSM / KMS / `cryptography`-backed signer behind the `KeyProvider` interface;
+the event envelope does not change.
+
+> 纯 Python 的 Ed25519 仅供参考。生产环境请使用 HSM / KMS / `cryptography` 库。
 
 ---
 
@@ -17,7 +44,8 @@
 | ❌ **UI** | 没有前端、没有 Dashboard、没有 HTTP 服务。 |
 | ❌ **Agent 运行时** | 不调度模型、不编排 prompt、不注册 tool。拿它当 Agent 框架是误用。 |
 | ❌ **LLM 调用** | 库内零网络调用。裁决与验证都是普通 Python 对象。 |
-| ❌ **复杂权限系统** | 只有 buyer / seller / arbiter / system 四个最小角色，不做 RBAC / 签名 / 不可否认性。 |
+| ❌ **复杂权限系统** | 只有 buyer / seller / arbiter / system 四个最小角色。事件有 `signer_did` + `actor_signature`（不可否认性），但没有 RBAC / 证书链 / 撤销列表。 |
+| ❌ **共识 / BFT** | 没有 validator set，没有 2/3 多签。单机事件溯源 + 可选外部锚定，见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。 |
 
 **一句话边界**：本项目的输出是**状态与证据**，不是**资金**。
 
@@ -231,47 +259,20 @@ flowchart LR
 | Gossip 增量同步 | `announce` 推送节点 + `request` 拉取缺失父节点（Git fetch） | 分区恢复后自动补齐、最终一致 |
 | STH 广播 | `tree_size + root_hash` 用 Ed25519 签名后 gossip | 同尺寸不同 root = 检测到分裂视图 |
 
-## V7：零信任网络与 BFT 多签
+## 可选：联盟网络（P2P）
 
-V6 的 Gossip 是裸奔的：任何进程都能冒充节点、拦截或重放消息。V7 给每条消息加了密码学身份，并让关键资金事件必须拿到 2/3 多签才能落账。
-
-### BFT 多签交易流程
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P as 发起节点 (Proposer)
-    participant V1 as 验证节点 1
-    participant V2 as 验证节点 2
-    participant V3 as 验证节点 3
-    participant D as Merkle DAG
-
-    P->>P: 构造 TransactionProposal (kind, trade, payload)
-    P->>V1: 广播 proposal（签名 + seq）
-    P->>V2: 广播 proposal
-    P->>V3: 广播 proposal
-    V1->>V1: 验证状态机合法性 + 余额
-    V2->>V2: 验证状态机合法性 + 余额
-    V1-->>P: VoteSignature (Ed25519)
-    V2-->>P: VoteSignature (Ed25519)
-    Note over V3: 离线 / 拒绝投票
-    P->>P: 收集票数，检查 votes*3 >= nodes*2
-    alt 达到 2/3
-        P->>P: 聚合为 BFTConfirmation
-        P->>D: BFTGate.add(event, confirmation) → Finalized
-    else 未达到 2/3
-        P->>P: 抛 ConsensusError，交易不写入账本
-    end
-```
-
-### 三个机制
+身份与消息是密码学绑定的，但**没有共识层**：
 
 | 机制 | 实现 | 保证 |
 |---|---|---|
-| 节点身份 | `did:key` = Ed25519 公钥；`PeerTrustStore` 白名单 | 冒充者无法通过握手，且无密钥无法签名 |
-| 消息认证 | `SignedMessage(seq, signature)`，`ReplayGuard` 单调递增 | 篡改即验签失败；旧 seq 直接断连 |
-| 存活检测 | 长连接 + 每 5s `ping`/`pong`，15s 无响应判定离线 | 半开连接不会永远"假装在线" |
-| BFT 确认 | `TransactionProposal` → `VoteSignature` → `BFTConfirmation` | `EscrowFunded` 等资金事件必须 2/3 票才进 DAG |
+| 节点身份 | `did:key` = Ed25519 公钥；`PeerTrustStore` 白名单 | 冒充者无法通过握手 |
+| 消息认证 | `SignedMessage(seq, signature)` + `ReplayGuard` | 篡改即验签失败；旧 seq 断连 |
+| 存活检测 | 长连接 + `ping`/`pong`，15s 无响应判离线 | 半开连接不会假装在线 |
+
+> **We removed the BFT layer.** V7 shipped a 2/3 multisig gate with no validator set --
+> that was pseudo-consensus and it has been deleted. The honest model is single-node
+> event sourcing plus optional external anchoring (Merkle root / STH), which is what the
+> SCITT profile needs.
 
 ## Demo
 

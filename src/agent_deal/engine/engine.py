@@ -20,9 +20,10 @@ the guards judge on differs from the instant the store stamps.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
+from typing import Any
 
 from agent_deal.clock import Clock
 from agent_deal.errors import (
@@ -32,7 +33,7 @@ from agent_deal.errors import (
     PredicateInfrastructureError,
     SecurityViolationError,
 )
-from agent_deal.events.envelope import EventDraft, TradeEvent
+from agent_deal.events.envelope import EventDraft, TradeEvent, sign_event
 from agent_deal.events.payloads import (
     ArbitrationDecided,
     DeliverySubmitted,
@@ -165,6 +166,7 @@ class TradeEngine:
         clock: Clock,
         id_generator: EventIdGenerator,
         tracer: Tracer | None = None,
+        signers: Mapping[str, Any] | None = None,
     ) -> None:
         self._store = store
         self._ledger = ledger
@@ -173,8 +175,20 @@ class TradeEngine:
         self._clock = clock
         self._ids = id_generator
         self._tracer: Tracer = tracer if tracer is not None else DeterministicTracer()
+        self._signers: Mapping[str, Any] = dict(signers or {})
 
     # -- helpers -----------------------------------------------------------
+
+    def _signed(self, draft: EventDraft) -> EventDraft:
+        """Sign the draft with the actor's key, when the engine holds one.
+
+        The signature is part of the hashed envelope, so a later edit to the
+        event breaks both the hash chain and the signature.
+        """
+        if not self._signers:
+            return draft
+        signer = self._signers.get(str(draft.actor.did))
+        return draft if signer is None else sign_event(draft, signer)
 
     def _cmd_id(self, trade_id: str, command_id: str | None) -> str:
         return command_id if command_id is not None else self._ids.new_event_id(trade_id)
@@ -223,7 +237,9 @@ class TradeEngine:
             trace_id=span.trace_id,
             span_id=span.span_id,
         )
-        self._store.append_event(draft, idempotency_key=command_id, expected_version=view.version)
+        self._store.append_event(
+            self._signed(draft), idempotency_key=command_id, expected_version=view.version
+        )
         return self._store.replay(view.trade_id)
 
     # -- commands ----------------------------------------------------------
@@ -252,7 +268,9 @@ class TradeEngine:
             trace_id=span.trace_id,
             span_id=span.span_id,
         )
-        self._store.append_event(draft, idempotency_key=command_id, expected_version=0)
+        self._store.append_event(
+            self._signed(draft), idempotency_key=command_id, expected_version=0
+        )
         return self._store.replay(trade_id)
 
     def fund(self, *, trade_id: str, actor: Actor, command_id: str | None = None) -> TradeView:

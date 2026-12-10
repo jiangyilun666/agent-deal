@@ -9,9 +9,6 @@ import pytest
 
 from agent_deal.dag import DAGStore
 from agent_deal.net import (
-    BFTGate,
-    ConsensusEngine,
-    ConsensusError,
     GossipError,
     GossipNode,
     NodeIdentity,
@@ -122,30 +119,6 @@ def test_silent_peer_is_marked_offline() -> None:
             await node.stop()
 
     asyncio.run(scenario())
-
-
-def test_critical_fund_without_quorum_is_not_finalized() -> None:
-    identity = NodeIdentity.generate()
-    engine = ConsensusEngine(identity, validator_count=3, validate=lambda _p: True)
-    dag = DAGStore()
-    gate = BFTGate(dag, engine)
-    node = _fund_node()
-
-    with pytest.raises(ConsensusError):
-        gate.add(node)  # no confirmation at all
-
-    proposal = engine.propose(
-        kind="EscrowFunded", trade_id=node.event.trade_id, payload={"amount": 12000}
-    )
-    lone_vote = engine.vote(proposal)
-    with pytest.raises(ConsensusError):
-        gate.add(node, engine.aggregate(proposal, [lone_vote]))
-
-    # 2 of 3 votes is the quorum: now it may enter the ledger
-    other = NodeIdentity.generate()
-    votes = [lone_vote, engine.vote(proposal, voter_identity=other)]
-    gate.add(node, engine.aggregate(proposal, votes))
-    assert node.node_id in dag
 
 
 def _fund_node():
