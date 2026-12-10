@@ -160,3 +160,73 @@ def test_unanchored_snapshot_is_rejected_by_verify_anchor() -> None:
     snapshot = SnapshotEngine().take(events)  # no log -> no anchor
     with pytest.raises(SnapshotTamperedError):
         SnapshotEngine().verify_anchor(snapshot)
+
+
+def test_interval_property_and_zero_event_guard() -> None:
+    engine = SnapshotEngine(interval=7)
+    assert engine.interval == 7
+    assert engine.should_snapshot(0) is False
+
+
+def test_restore_rejects_a_projection_that_does_not_reproduce_state_hash() -> None:
+    import dataclasses
+
+    import pytest
+
+    from agent_deal.snapshot import SnapshotTamperedError
+
+    snapshot = SnapshotEngine().take(_build_events(10))
+    forged_projection = dict(snapshot.projection)
+    forged_projection["reserved_minor"] = 999_999
+    forged = dataclasses.replace(snapshot, projection=forged_projection)
+    with pytest.raises(SnapshotTamperedError, match="does not reproduce state_hash"):
+        SnapshotEngine().restore(forged)
+
+
+def test_verify_anchor_rejects_bad_commitment_proof_and_root() -> None:
+    import dataclasses
+
+    import pytest
+
+    from agent_deal.merkle import MerkleLog
+    from agent_deal.snapshot import SnapshotTamperedError
+
+    events = _build_events(20)
+    log = MerkleLog()
+    engine = SnapshotEngine()
+    snapshot = engine.take(events, log=log)
+    assert snapshot.inclusion_proof is not None
+
+    bad_commitment = dataclasses.replace(
+        snapshot,
+        inclusion_proof={**snapshot.inclusion_proof, "commitment": "0" * 64},
+    )
+    with pytest.raises(SnapshotTamperedError, match="anchored commitment"):
+        engine.verify_anchor(bad_commitment)
+
+    bad_proof = dataclasses.replace(
+        snapshot,
+        inclusion_proof={**snapshot.inclusion_proof, "siblings": [["left", "0" * 64]]},
+    )
+    with pytest.raises(SnapshotTamperedError, match="inclusion proof"):
+        engine.verify_anchor(bad_proof)
+
+    bad_root = dataclasses.replace(snapshot, merkle_root="0" * 64)
+    with pytest.raises(SnapshotTamperedError, match="root does not match"):
+        engine.verify_anchor(bad_root)
+
+    other_log = MerkleLog()
+    other_log.append("other")
+    with pytest.raises(SnapshotTamperedError, match="trusted log root"):
+        engine.verify_anchor(snapshot, log=other_log)
+
+
+def test_load_from_filters_the_tail() -> None:
+    from agent_deal.merkle import MerkleLog
+
+    events = _build_events(30)
+    full = replay(events)
+    log = MerkleLog()
+    snapshot = SnapshotEngine().take(events[:12], log=log)
+    loaded = SnapshotEngine().load_from(snapshot, events, log=log)
+    assert loaded.state_hash == full.state_hash

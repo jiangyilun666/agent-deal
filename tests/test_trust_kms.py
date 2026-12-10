@@ -118,3 +118,52 @@ def test_gcp_missing_digest() -> None:
     kms.create_key("key")
     with pytest.raises(KMSValidationError):
         kms.sign({"name": "key"})
+
+
+def test_aws_request_validation_errors() -> None:
+    kms = MockAWSKMS()
+    with pytest.raises(KMSValidationError, match="KeyId"):
+        kms.create_key("")
+    kms.create_key("key-1")
+    assert len(kms.public_key("key-1")) == 32
+    with pytest.raises(KMSValidationError, match="KeyId is required"):
+        kms.sign({"Message": _b64(b"x")})
+    with pytest.raises(KMSValidationError, match="Message is required"):
+        kms.sign({"KeyId": "key-1"})
+    with pytest.raises(KMSValidationError, match="KeyId is required"):
+        kms.verify({"Message": _b64(b"x")})
+    with pytest.raises(KMSValidationError, match="Signature is required"):
+        kms.verify(_aws_request(b"x"))
+
+
+def test_gcp_request_validation_errors() -> None:
+    kms = MockGCPKMS()
+    with pytest.raises(KMSValidationError, match="key name"):
+        kms.create_key("")
+    kms.create_key("key")
+    assert len(kms.public_key("key")) == 32
+    with pytest.raises(KMSValidationError, match="name is required"):
+        kms.sign({})
+    with pytest.raises(KMSValidationError, match="digest.sha256"):
+        kms.sign({"name": "key"})
+    with pytest.raises(KMSValidationError, match="name is required"):
+        kms.verify({})
+    with pytest.raises(KMSValidationError, match="digest.sha256"):
+        kms.verify({"name": "key"})
+    with pytest.raises(KMSValidationError, match="signature is required"):
+        kms.verify({"name": "key", "digest": {"sha256": _b64(b"x")}})
+
+
+def test_revocation_list_validity_window() -> None:
+    from agent_deal.trust.kms import RevocationList
+
+    crl = RevocationList()
+    assert crl.valid_at("key", at=10)
+    crl.revoke("key", effective_at=100)
+    assert crl.is_revoked("key", at=100)
+    assert crl.valid_at("key", at=99)
+    assert not crl.valid_at("key", at=101)
+    with pytest.raises(KMSValidationError, match="key_id"):
+        crl.revoke("", effective_at=100)
+    with pytest.raises(KMSValidationError, match="effective_at"):
+        crl.revoke("key", effective_at=True)

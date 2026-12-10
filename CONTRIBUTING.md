@@ -22,7 +22,7 @@ python -m pytest -q
 提交前必须全部通过：
 
 ```bash
-python -m pytest -q --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov-fail-under=95
+python -m pytest -q --cov=agent_deal --cov-fail-under=95
 ruff check .
 mypy src
 bash scripts/check_exit_codes.sh

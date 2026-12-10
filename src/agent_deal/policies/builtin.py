@@ -307,6 +307,17 @@ class SandboxAttestationPredicate:
                 passed=False, reason="bad_attestation_signature", evidence_refs=(blob.sha256_hex,)
             )
 
+        receipt = data["receipt"]
+        if not isinstance(receipt, dict):
+            raise PolicyContractError("attestation receipt must be a JSON object")
+        if receipt.get("success") is not True:
+            return VerificationResult(
+                passed=False,
+                reason="attestation_denied",
+                evidence_refs=(blob.sha256_hex,),
+                metadata={"issuer": str(did), "verdict": receipt.get("verdict")},
+            )
+
         return VerificationResult(
             passed=True,
             reason="",
