@@ -310,7 +310,13 @@ class SandboxAttestationPredicate:
         receipt = data["receipt"]
         if not isinstance(receipt, dict):
             raise PolicyContractError("attestation receipt must be a JSON object")
-        if receipt.get("success") is not True:
+        success = receipt.get("success")
+        if success is None:
+            # agent-sandbox's rich receipt carries ``checks_passed`` + ``verdict``
+            # rather than a top-level ``success``; both shapes are signed by the
+            # same issuer, so accept either only when it says "allow".
+            success = receipt.get("checks_passed") is True and receipt.get("verdict") == "allow"
+        if success is not True:
             return VerificationResult(
                 passed=False,
                 reason="attestation_denied",

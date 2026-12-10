@@ -183,3 +183,26 @@ def test_bad_signature_hex_and_non_object_receipt_raise(tmp_path) -> None:
     bad_receipt = _attestation(issuer, delivery.manifest_sha256, receipt=[])
     with pytest.raises(PolicyContractError, match="receipt must be a JSON object"):
         predicate.verify(None, delivery, [_blob(evidence_store, bad_receipt)])
+
+
+def test_rich_sandbox_receipt_shape_is_supported(tmp_path) -> None:
+    issuer = NodeIdentity.generate()
+    evidence_store = _setup(tmp_path)
+    delivery = make_delivery()
+    predicate = SandboxAttestationPredicate(evidence_store, allowed_issuers=[issuer.node_id])
+
+    allowed = _attestation(
+        issuer,
+        delivery.manifest_sha256,
+        receipt={"checks_passed": True, "verdict": "allow"},
+    )
+    assert predicate.verify(None, delivery, [_blob(evidence_store, allowed)]).passed is True
+
+    denied = _attestation(
+        issuer,
+        delivery.manifest_sha256,
+        receipt={"checks_passed": False, "verdict": "deny"},
+    )
+    result = predicate.verify(None, delivery, [_blob(evidence_store, denied)])
+    assert result.passed is False
+    assert result.reason == "attestation_denied"
