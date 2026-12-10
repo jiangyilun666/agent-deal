@@ -10,6 +10,11 @@ dispute resolution, with signed, append-only, externally-anchorable events.
 > question: **what state is this deal in, why is it in that state, and who is allowed to
 > move it forward** — with every answer attributable to a key.
 
+> **Limitations in one line:** this is a single-node reference state machine, the
+> bundled ledger is an in-memory mock, network-level enforcement must be supplied
+> by a gateway, and `anchor verify` checks local file consistency plus the STH
+> signature — not public-log inclusion.
+
 版本 `2.0.1` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
 
 ## Scope: 支付前后，不是支付本身
