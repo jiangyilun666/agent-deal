@@ -3,11 +3,12 @@
 This is the *actual* integration, not a mock:
 
 1. ``agent-contract`` parses a delivery contract and produces its canonical digest;
-2. ``agent-supply`` mints the issuer keypair and signs the sandbox receipt;
-3. ``agent-sandbox`` statically checks (and, where the host allows, executes) the
-   delivered code and returns a standard attestation receipt;
-4. ``agent-sandbox.sign_attestation`` wraps that receipt into the signed Envelope
-   ``agent-deal``'s ``sandbox.attestation`` predicate expects
+2. ``agent-supply`` audits the delivered skill directory and emits a
+   ``sandbox_policy_hint``;
+3. ``agent-sandbox.load_policy_from_hint`` consumes that hint, applies the read
+   root, and executes the code with the resulting policy;
+4. ``agent-sandbox`` returns a standard attestation receipt and
+   ``sign_attestation`` wraps it in the signed Envelope ``agent-deal`` expects
    (``artifact_sha256`` / ``issuer_did`` / ``tool`` / ``receipt`` / ``signature``);
 5. ``agent-deal`` escrows the deal and only releases the funds when the signed
    envelope verifies against the delivery manifest.
@@ -106,6 +107,8 @@ CONTRACT = {
 
 SOURCE = '''
 def total(values):
+    with open("/workspace/config.json", "r", encoding="utf-8") as handle:
+        handle.read()
     return sum(values)
 
 
@@ -133,16 +136,43 @@ def main() -> int:
     issuer_did = str(DID.from_key(issuer_public.public_key))
     print(f"  issuer:   {issuer_did}")
 
-    print("== 3. agent-sandbox (real check + run -> receipt -> signed envelope) ==")
+    print("== 3. agent-supply (AST audit -> sandbox_policy_hint) ==")
+    skill_dir = workdir / "skill"
+    skill_dir.mkdir()
     source_bytes = SOURCE.encode()
-    source_path = workdir / "sum.py"
+    source_path = skill_dir / "sum.py"
     source_path.write_bytes(source_bytes)
-    artifact_sha256 = hashlib.sha256(source_bytes).hexdigest()
+    manifest = {
+        "name": "sum-service-code",
+        "version": "1.0.0",
+        "author": "demo",
+        "publisher_did": issuer_did,
+        "description": "sum/mean demo skill",
+        "permissions": {
+            "file_read": ["config.json"],
+            "file_write": [],
+            "network_access": False,
+            "shell_execution": False,
+        },
+        "dependencies": [],
+    }
+    (skill_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    audit_report = agent_supply.audit_skill_dir(skill_dir)
+    assert audit_report.ok
+    hint = audit_report.to_dict()["sandbox_policy_hint"]
+    assert isinstance(hint, dict)
+    print(f"  hint: read={hint['filesystem']['read_only']} "
+          f"network={hint['network']['enabled']} shell={hint['shell']['enabled']} "
+          f"denied={hint['denied_capabilities']}")
 
-    receipt = agent_sandbox.generate_attestation(
-        source_path,
-        agent_sandbox.SandboxPolicy(allow_degraded=True),
+    print("== 4. agent-sandbox (hint -> policy -> real run -> signed envelope) ==")
+    policy = agent_sandbox.load_policy_from_hint(
+        hint,
+        base_policy=agent_sandbox.SandboxPolicy(allow_degraded=True),
+        initial_files={"/workspace/config.json": b'{"scale": 1}'},
     )
+    artifact_sha256 = hashlib.sha256(source_bytes).hexdigest()
+    receipt = agent_sandbox.generate_attestation(source_path, policy)
     assert receipt["code_sha256"] == artifact_sha256
     execution = receipt["execution"]
     print(f"  artifact: {artifact_sha256}")
@@ -161,7 +191,7 @@ def main() -> int:
     print(f"  envelope: {sorted(envelope)}")
     print(f"  signature: {len(str(envelope['signature']))} hex chars")
 
-    print("== 4. agent-deal (settlement) ==")
+    print("== 5. agent-deal (settlement) ==")
     clock = SystemClock()
     store = SqliteStore(workdir / "deal.db", clock=clock, id_generator=Uuid7EventIdGenerator())
     evidence_store = EvidenceStore(workdir / "cas", clock=clock, index=store)

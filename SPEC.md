@@ -133,6 +133,93 @@ JSON of the form:
 `receipt.success` must be exactly `true`; a correctly signed deny attestation is
 rejected with `attestation_denied` and cannot release escrow.
 
+The rich receipt emitted by `agent-sandbox` may instead carry
+`checks_passed: true` plus `verdict: "allow"`; both shapes are accepted, and a
+signed deny is rejected.
+
+### 4.1 Cross-component JSON Schemas
+
+These two schemas are the official producer/consumer contract:
+
+| Schema | Producer | Consumers |
+|---|---|---|
+| `SandboxPolicyHint` | `agent-supply` `AuditReport.sandbox_policy_hint` | `agent-sandbox.load_policy_from_hint()` |
+| `SandboxAttestationEnvelope` | `agent-sandbox.generate_attestation(..., signer=...)` or `sign_attestation()` | `agent-deal` `SandboxAttestationPredicate` |
+
+#### `SandboxPolicyHint` (version 1)
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jiangyilun666/agent-supply/schema/sandbox_policy_hint.schema.json",
+  "title": "SandboxPolicyHint",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "source", "filesystem", "network", "shell", "denied_capabilities"],
+  "properties": {
+    "version": {"const": 1},
+    "source": {"type": "string", "minLength": 1},
+    "filesystem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read_only", "write"],
+      "properties": {
+        "read_only": {"type": "array", "items": {"type": "string"}},
+        "write": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {"enabled": {"type": "boolean"}}
+    },
+    "shell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {"enabled": {"type": "boolean"}}
+    },
+    "denied_capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["shell", "network", "file_read", "file_write"]}
+    }
+  }
+}
+```
+
+`agent-sandbox` treats relative paths as `/workspace` roots and reduces glob
+patterns to their non-glob parent; denials in `denied_capabilities` override
+`enabled` flags.
+
+#### `SandboxAttestationEnvelope` (version 1)
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jiangyilun666/agent-sandbox/schema/sandbox_attestation_envelope.schema.json",
+  "title": "SandboxAttestationEnvelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["artifact_sha256", "issuer_did", "tool", "receipt", "issued_at", "signature"],
+  "properties": {
+    "artifact_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "issuer_did": {"type": "string", "pattern": "^did:key:z[1-9A-HJ-NP-Za-km-z]+$"},
+    "tool": {"type": "string", "const": "agent-sandbox"},
+    "receipt": {"type": "object"},
+    "issued_at": {"type": "string", "minLength": 1},
+    "signature": {"type": "string", "pattern": "^[0-9a-f]{128}$"}
+  }
+}
+```
+
+The signature is Ed25519 over RFC 8785 (JCS) canonical JSON of every field
+except `signature`. `artifact_sha256` must equal the delivery's
+`manifest_sha256`. `receipt` is tool-specific; `agent-deal` accepts either a
+top-level `success: true` or the rich `checks_passed: true` +
+`verdict: "allow"` shape, and rejects a signed deny.
+
 ---
 
 ## 5. States and transitions

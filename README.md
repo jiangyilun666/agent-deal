@@ -332,6 +332,11 @@ hard-coded:
   `SandboxPolicy(allow_degraded=True)`; on this host the sandbox reports a
   `logical-vfs-fallback` backend. It exercises AST/bytecode checks, the memory
   VFS, credential masking, and receipts, not VM/gVisor/seccomp isolation.
+- **The sandbox policy is hint-driven, but the read fixture is injected.** The
+  `sandbox_policy_hint` is produced by a real `agent_supply.audit_skill_dir()`
+  call, then consumed by `agent_sandbox.load_policy_from_hint()`. The demo
+  injects `/workspace/config.json` as an initial VFS file so the source can
+  exercise the read path.
 - **Timestamps and identifiers are fixed.** `issued_at` is a fixed demo
   timestamp; trade/delivery IDs, the 12000 USD amount, and the source file are
   hard-coded so output is reproducible.
