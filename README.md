@@ -54,6 +54,8 @@ the event envelope does not change.
 
 ## Limitations
 
+- **SCITT alignment is not certification.** The model is a SCITT-shaped profile
+  reference; it has not passed IETF conformance or interoperability testing.
 - **Single-node reference implementation.** There is no validator set, BFT, P2P
   sync, or membership service. A gateway/operator must add network-level
   authentication, authorization, and availability guarantees.
