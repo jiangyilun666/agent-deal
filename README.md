@@ -10,7 +10,7 @@ dispute resolution, with signed, append-only, externally-anchorable events.
 > question: **what state is this deal in, why is it in that state, and who is allowed to
 > move it forward** — with every answer attributable to a key.
 
-版本 `1.0.0-rc.1` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
+版本 `2.0.0` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
 
 ## Scope: 支付前后，不是支付本身
 
@@ -80,7 +80,7 @@ the event envelope does not change.
 | P5 | 命令引擎：TradeEngine + tick 驱动器 + repair | ✅ |
 | P6 | CLI：argparse 零依赖、JSON envelope、audit/report | ✅ |
 | P7 | demo + 报告 + fixtures + 退出码脚本 | ✅ |
-| P8 | 文档与 0.1.0 | ⬜ 未实现 |
+| P8 | 文档与 2.0.0 | ✅ |
 
 ### 当前进度：领域内核（P1）+ 事件存储（P2）+ 证据与账本（P3）+ 策略（P4）+ 引擎（P5）+ CLI（P6）+ demo（P7）
 
@@ -96,7 +96,7 @@ the event envelope does not change.
 - 策略层把「验证」和「裁决」做成可插拔协议：`VerificationPredicate` / `Arbiter`，注册表按 `(name, version)` 建键；`infrastructure_error` 把「谓词崩溃」和「交付物不合格」分开。
 - 引擎是唯一写入口：守卫 → 谓词/仲裁者 → 契约校验 → `Ledger`（幂等）→ append 事件（内联 `txn_id`）；`tick` 驱动器把超时合成具体命令。
 - CLI（`python -m agent_deal`）是薄壳：所有写命令委托给引擎，`--json` 输出字节稳定的 envelope，`audit` 做链校验 + 证据校验 + 账本对账。
-- `machine/`、`store/`、`evidence/`、`ledger/`、`policies/`、`engine/`、`cli/`、`demo/` 语句 + 分支覆盖率 **100%**（`pytest --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov=agent_deal.observability --cov=agent_deal.security --cov=agent_deal.sanitizer --cov=agent_deal.watcher --cov=agent_deal.crypto --cov=agent_deal.policy --cov=agent_deal.server --cov=agent_deal.async_kernel --cov=agent_deal.snapshot --cov=agent_deal.trust --cov=agent_deal.sync --cov=agent_deal.economics --cov=agent_deal.merkle --cov=agent_deal.dag --cov=agent_deal.net --cov-fail-under=95`）。
+- `machine/`、`store/`、`evidence/`、`ledger/`、`policies/`、`engine/`、`cli/`、`demo/` 语句 + 分支覆盖率 **100%**（`pytest --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov=agent_deal.observability --cov=agent_deal.security --cov=agent_deal.sanitizer --cov=agent_deal.watcher --cov=agent_deal.crypto --cov=agent_deal.policy --cov=agent_deal.server --cov=agent_deal.async_kernel --cov=agent_deal.snapshot --cov=agent_deal.trust --cov=agent_deal.merkle --cov=agent_deal.net --cov-fail-under=95`）。
 
 ## 工业级特性（V2）
 
@@ -204,10 +204,34 @@ flowchart TB
 > that was pseudo-consensus and it has been deleted. The honest model is single-node
 > event sourcing plus optional external anchoring (Merkle root / STH), which is what the
 > SCITT profile needs.
+>
+> 外部锚定的导出与离线校验命令见下文[如何独立复验](#如何独立复验)。
 
 ## 如何独立复验
 
-你**不需要安装这个库**。拿到一份导出的 receipt 和公钥，按 [SPEC.md](SPEC.md) §6 就能验：
+复验分两层：先用 CLI 的 `anchor` 子命令离线校验锚定文件，再用 JCS 手算哈希作为更深一层的兜底。你**不需要安装这个库**。
+
+### 第一层：离线校验锚定文件
+
+```bash
+# 1) 导出锚定文件：Merkle 根 + 签名 STH，叶子是这笔交易的每个事件
+python -m agent_deal --db trade.db anchor export --trade-id trd_1 --output anchor.json
+
+# 2) 离线校验：不需要 --db，也不联网
+python -m agent_deal anchor verify --file anchor.json
+```
+
+`anchor.json` 是 `agent-deal/anchor/v1`：`leaves`（`seq` / `event_hash` / `state_hash`）、
+`merkle_root`、`tree_size`，外加一个经 Ed25519 签名的 `sth`（`agent-deal/sth/v1`）。
+`anchor verify` 会重算 Merkle 根、核对 `tree_size`、并验证 STH 的签名——全部在本地完成。
+
+> **边界**：`anchor verify` 校验的是**文件自洽性 + STH 签名**，**不会**联系任何公共透明日志；
+> `anchor export` 也只**导出**、不**发布**。想要外部不可篡改性，需要运维自己把导出的
+> `merkle_root` / `sth` 归档到另一个信任域（另一个组织 / 透明日志）。
+
+### 第二层（兜底）：手算哈希，只要 JCS
+
+拿到事件 JSON 和公钥，按 [SPEC.md](SPEC.md) §6.2 手算：
 
 ```python
 # 1. 用任意 RFC 8785 (JCS) 实现重算事件哈希
@@ -381,7 +405,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 
 python -m pytest -q
-python -m pytest -q --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov=agent_deal.observability --cov=agent_deal.security --cov=agent_deal.sanitizer --cov=agent_deal.watcher --cov=agent_deal.crypto --cov=agent_deal.policy --cov=agent_deal.server --cov=agent_deal.async_kernel --cov=agent_deal.snapshot --cov=agent_deal.trust --cov=agent_deal.sync --cov=agent_deal.economics --cov=agent_deal.merkle --cov=agent_deal.dag --cov=agent_deal.net --cov-fail-under=95
+python -m pytest -q --cov=agent_deal --cov-fail-under=95
 ruff check .
 mypy src
 bash scripts/check_exit_codes.sh
@@ -449,7 +473,7 @@ agent-deal/
 
 ## 路线图
 
-`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 0.1.0`（**已完成，0.1.0**）
+`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.0.0`（**已完成，2.0.0**）
 
 每个阶段以测试组全绿 + 覆盖率为准入门槛，不是一个笼统的"写完了"。
 

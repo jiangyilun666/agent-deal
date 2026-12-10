@@ -161,6 +161,16 @@ def test_envelope_timestamp_format(tmp_path: Path, capsys: pytest.CaptureFixture
 # --- T-CLI-03: golden snapshots ------------------------------------------
 
 
+def _normalise_golden(data: bytes) -> bytes:
+    """Compare snapshots on LF only: git may check them out as CRLF on Windows."""
+    return data.replace(b"\r\n", b"\n")
+
+
+def _read_golden(name: str) -> bytes:
+    path = REPO_ROOT / "tests" / "golden" / name
+    return _normalise_golden(path.read_bytes())
+
+
 def _subprocess_cmds(db: Path, cmds: list[list[str]]) -> bytes:
     out = b""
     for cmd in cmds:
@@ -180,15 +190,13 @@ def test_golden_success_snapshot(tmp_path: Path) -> None:
     report = tmp_path / "report.json"
     report.write_bytes(REPORT_CONTENT)
     out = _subprocess_cmds(db, success_cmds(report))
-    golden = (REPO_ROOT / "tests" / "golden" / "success.json").read_bytes()
-    assert out == golden
+    assert _normalise_golden(out) == _read_golden("success.json")
 
 
 def test_golden_dispute_snapshot(tmp_path: Path) -> None:
     db = tmp_path / "t.db"
     out = _subprocess_cmds(db, dispute_cmds())
-    golden = (REPO_ROOT / "tests" / "golden" / "dispute.json").read_bytes()
-    assert out == golden
+    assert _normalise_golden(out) == _read_golden("dispute.json")
 
 
 def _subprocess_timed(db: Path, steps: list[tuple[str, list[str]]]) -> bytes:
@@ -208,15 +216,13 @@ def _subprocess_timed(db: Path, steps: list[tuple[str, list[str]]]) -> bytes:
 def test_golden_split_snapshot(tmp_path: Path) -> None:
     db = tmp_path / "t.db"
     out = _subprocess_cmds(db, split_cmds())
-    golden = (REPO_ROOT / "tests" / "golden" / "split.json").read_bytes()
-    assert out == golden
+    assert _normalise_golden(out) == _read_golden("split.json")
 
 
 def test_golden_timeout_snapshot(tmp_path: Path) -> None:
     db = tmp_path / "t.db"
     out = _subprocess_timed(db, timeout_cmds())
-    golden = (REPO_ROOT / "tests" / "golden" / "timeout.json").read_bytes()
-    assert out == golden
+    assert _normalise_golden(out) == _read_golden("timeout.json")
 
 
 def _report_markdown(db: Path, cmds: list[list[str]]) -> bytes:
@@ -237,15 +243,13 @@ def test_golden_report_success_markdown(tmp_path: Path) -> None:
     report = tmp_path / "report.json"
     report.write_bytes(REPORT_CONTENT)
     out = _report_markdown(db, success_cmds(report))
-    golden = (REPO_ROOT / "tests" / "golden" / "report_success.md").read_bytes()
-    assert out == golden
+    assert _normalise_golden(out) == _read_golden("report_success.md")
 
 
 def test_golden_report_dispute_refund_markdown(tmp_path: Path) -> None:
     db = tmp_path / "t.db"
     out = _report_markdown(db, dispute_cmds())
-    golden = (REPO_ROOT / "tests" / "golden" / "report_dispute_refund.md").read_bytes()
-    assert out == golden
+    assert _normalise_golden(out) == _read_golden("report_dispute_refund.md")
 
 
 # --- T-CLI-04: evidence add goes through the engine ----------------------

@@ -1,14 +1,20 @@
-"""Full-stack demo: contract -> supply -> sandbox -> settlement.
+"""Full-stack demo: contract -> supply -> sandbox -> signed attestation -> settlement.
 
 This is the *actual* integration, not a mock:
 
 1. ``agent-contract`` parses a delivery contract and produces its canonical digest;
-2. ``agent-supply`` mints the issuer key and signs the sandbox receipt;
-3. ``agent-sandbox`` statically checks (and, where the host allows, executes)
-   the delivered code, producing a real ``ExecutionResult``;
-4. ``agent-deal`` escrows the deal, and its ``sandbox.attestation`` predicate
-   only releases funds when the **signed** receipt verifies against the
-   delivery manifest.
+2. ``agent-supply`` mints the issuer keypair and signs the sandbox receipt;
+3. ``agent-sandbox`` statically checks (and, where the host allows, executes) the
+   delivered code and returns a standard attestation receipt;
+4. ``agent-sandbox.sign_attestation`` wraps that receipt into the signed Envelope
+   ``agent-deal``'s ``sandbox.attestation`` predicate expects
+   (``artifact_sha256`` / ``issuer_did`` / ``tool`` / ``receipt`` / ``signature``);
+5. ``agent-deal`` escrows the deal and only releases the funds when the signed
+   envelope verifies against the delivery manifest.
+
+The buyer, seller, arbiter and timeout actor all sign with the deterministic
+demo keys from :mod:`agent_deal.demo_keys`; the sandbox issuer is a fresh
+agent-supply keypair so the attestation is independent of the two traders.
 
 Run from the agent-deal venv:
 
@@ -42,6 +48,7 @@ import agent_sandbox  # noqa: E402
 import agent_supply  # noqa: E402
 
 from agent_deal import (  # noqa: E402
+    DID,
     Actor,
     Amount,
     Delivery,
@@ -55,15 +62,21 @@ from agent_deal import (  # noqa: E402
     TradeStatus,
     TradeTerms,
 )
-from agent_deal.clock import SystemClock
-from agent_deal.ids import Uuid7EventIdGenerator
+from agent_deal.clock import SystemClock  # noqa: E402
+from agent_deal.demo_keys import (  # noqa: E402
+    BUYER_DID,
+    SELLER_DID,
+    TIMEOUT_ACTOR,
+    demo_signers,
+)
+from agent_deal.ids import Uuid7EventIdGenerator  # noqa: E402
 from agent_deal.models.enums import ArbitrationAction  # noqa: E402
-from agent_deal.models.state import ArtifactRef
-from agent_deal.policies.builtin import (
-    FixedArbiter,  # noqa: E402
+from agent_deal.models.state import ArtifactRef  # noqa: E402
+from agent_deal.policies.builtin import (  # noqa: E402
+    FixedArbiter,
     SandboxAttestationPredicate,
 )
-from agent_deal.store import SqliteStore
+from agent_deal.store import SqliteStore  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # 1. contract: the delivery interface the buyer and seller agreed on
@@ -88,7 +101,7 @@ CONTRACT = {
 }
 
 # ---------------------------------------------------------------------------
-# 3. the delivered code (statistically checked, and executed if the host allows)
+# 3. the delivered code (statically checked, and executed if the host allows)
 # ---------------------------------------------------------------------------
 
 SOURCE = '''
@@ -99,6 +112,9 @@ def total(values):
 def mean(values):
     return total(values) / len(values)
 '''
+
+#: A fixed issued_at keeps the signed envelope byte-reproducible for a given key.
+ISSUED_AT = "2024-01-01T00:00:00.000000Z"
 
 
 def main() -> int:
@@ -112,41 +128,38 @@ def main() -> int:
     print(f"  contract: {loaded.contract.name} v{loaded.contract.version}")
     print(f"  digest:   {contract_digest}")
 
-    print("== 2. agent-supply (issuer key) ==")
-    private_key, public_key = agent_supply.create_keypair()
-    issuer_did = _did_from_public_key(public_key.public_key)
+    print("== 2. agent-supply (issuer keypair) ==")
+    issuer_private, issuer_public = agent_supply.create_keypair()
+    issuer_did = str(DID.from_key(issuer_public.public_key))
     print(f"  issuer:   {issuer_did}")
 
-    print("== 3. agent-sandbox (real check + run) ==")
+    print("== 3. agent-sandbox (real check + run -> receipt -> signed envelope) ==")
     source_bytes = SOURCE.encode()
+    source_path = workdir / "sum.py"
+    source_path.write_bytes(source_bytes)
     artifact_sha256 = hashlib.sha256(source_bytes).hexdigest()
-    violations = agent_sandbox.check_source(SOURCE)
-    result = agent_sandbox.run(SOURCE)
-    print(f"  static violations: {len(violations)}")
-    print(f"  run success:       {result.success} (backend {result.backend})")
-    if not result.success:
-        print(f"  run note:          {result.policy_violations}")
 
-    receipt = {
-        "artifact_sha256": artifact_sha256,
-        "issuer_did": issuer_did,
-        "tool": "agent-sandbox",
-        "contract_digest": contract_digest,
-        "receipt": {
-            "success": result.success,
-            "backend": result.backend,
-            "exit_code": result.exit_code,
-            "static_violations": len(violations),
-            "policy_violations": list(result.policy_violations),
-        },
-        "issued_at": "2024-01-01T00:00:00.000000Z",
-    }
-    import agent_deal
+    receipt = agent_sandbox.generate_attestation(
+        source_path,
+        agent_sandbox.SandboxPolicy(allow_degraded=True),
+    )
+    assert receipt["code_sha256"] == artifact_sha256
+    execution = receipt["execution"]
+    print(f"  artifact: {artifact_sha256}")
+    print(f"  verdict:  {receipt['verdict']} (static={receipt['static']['passed']}, "
+          f"run={execution['success']} on {execution['backend']})")
 
-    receipt["signature"] = agent_supply.ed25519_sign(
-        private_key.seed, agent_deal.canonical_json(receipt)
-    ).hex()
-    print(f"  receipt signed:    {len(receipt['signature'])} hex chars")
+    # The signature is produced by agent-supply over the canonical envelope; the
+    # envelope shape itself is owned by agent-sandbox.
+    envelope = agent_sandbox.sign_attestation(
+        receipt,
+        issuer_did=issuer_did,
+        issued_at=ISSUED_AT,
+        signer=lambda message: agent_supply.ed25519_sign(issuer_private.seed, message),
+    )
+    assert envelope["artifact_sha256"] == artifact_sha256
+    print(f"  envelope: {sorted(envelope)}")
+    print(f"  signature: {len(str(envelope['signature']))} hex chars")
 
     print("== 4. agent-deal (settlement) ==")
     clock = SystemClock()
@@ -161,11 +174,21 @@ def main() -> int:
         lambda: SandboxAttestationPredicate(evidence_store, allowed_issuers=[issuer_did]),
     )
     engine = TradeEngine(
-        store, ledger, evidence_store, registry, clock, Uuid7EventIdGenerator()
+        store,
+        ledger,
+        evidence_store,
+        registry,
+        clock,
+        Uuid7EventIdGenerator(),
+        signers=demo_signers(),
+        timeout_actor=TIMEOUT_ACTOR,
     )
 
-    buyer = Actor(Role.BUYER, _did_from_text("buyer"))
-    seller = Actor(Role.SELLER, _did_from_text("seller"))
+    buyer = Actor(Role.BUYER, DID.parse(BUYER_DID))
+    seller = Actor(Role.SELLER, DID.parse(SELLER_DID))
+    print(f"  buyer:    {buyer.did}")
+    print(f"  seller:   {seller.did}")
+
     terms = TradeTerms(
         title="sum-service v1",
         amount=Amount(minor=12000, currency="USD"),
@@ -186,47 +209,37 @@ def main() -> int:
             ArtifactRef(path="sum.py", sha256=artifact_sha256, size_bytes=len(source_bytes)),
         ),
         manifest_sha256=artifact_sha256,
-        evidence_refs=("att_1",),
+        evidence_refs=(),
         submitted_at=clock.now(),
     )
     engine.deliver(trade_id="trd_demo", actor=seller, delivery=delivery, command_id="d")
     engine.attach_evidence(
-        trade_id="trd_demo", actor=seller,
-        data=json.dumps(receipt).encode(), kind="sandbox_attestation", command_id="e",
+        trade_id="trd_demo",
+        actor=seller,
+        data=json.dumps(envelope, sort_keys=True).encode(),
+        kind="sandbox_attestation",
+        media_type="application/json",
+        command_id="e",
     )
     view = engine.verify(trade_id="trd_demo", actor=buyer, command_id="v")
-    print(f"  status: {view.status.value}")
+    print(f"  verify:   {view.status.value}")
 
-    snapshot = SnapshotEngine().take(store.load_events("trd_demo"))
-    print(f"  events: {len(store.load_events('trd_demo'))}, state_hash: {view.state_hash[:16]}…")
+    events = store.load_events("trd_demo")
+    snapshot = SnapshotEngine().take(events)
+    print(f"  events:   {len(events)}, state_hash: {view.state_hash[:16]}...")
     print(f"  snapshot: seq {snapshot.at_seq}, {snapshot.event_count} events")
 
     settled = engine.settle(trade_id="trd_demo", actor=buyer, command_id="s")
-    print(f"  final: {settled.status.value}, released {settled.released_minor}")
+    print(f"  final:    {settled.status.value}, released {settled.released_minor}")
 
+    if view.status is not TradeStatus.VERIFIED:
+        print("  ERROR: the sandbox attestation did not verify")
+        return 1
     if settled.status is not TradeStatus.SETTLED:
         print("  ERROR: settlement did not complete")
         return 1
-    print("\nOK: signed sandbox attestation released the escrow.")
+    print("\nOK: agent-sandbox receipt, supply-signed envelope, agent-deal released the escrow.")
     return 0
-
-
-def _did_from_public_key(public: bytes) -> str:
-    from agent_deal import DID
-
-    return str(DID.from_key(public))
-
-
-def _did_from_text(text: str) -> object:
-    """Derive a stable did:key for a demo actor (Ed25519 over the name)."""
-    import hashlib as _hashlib
-
-    from agent_deal import DID
-
-    seed = _hashlib.sha256(text.encode()).digest()
-    from agent_deal.crypto import public_key
-
-    return DID.from_key(public_key(seed))
 
 
 if __name__ == "__main__":

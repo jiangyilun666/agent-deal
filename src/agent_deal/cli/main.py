@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import sqlite3
 import sys
@@ -26,6 +27,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
+from agent_deal.anchor import export_anchor, verify_anchor_file
 from agent_deal.canonical import canonical_json
 from agent_deal.clock import Clock, FakeClock, SystemClock
 from agent_deal.demo_keys import ARBITER_DID, TIMEOUT_ACTOR, demo_signers
@@ -120,7 +122,8 @@ def _build_registry(evidence_store: EvidenceStore) -> PolicyRegistry:
     registry.register("fixed.refund", "1.0.0", lambda: FixedArbiter(ArbitrationAction.REFUND))
     registry.register("fixed.release", "1.0.0", lambda: FixedArbiter(ArbitrationAction.RELEASE))
     registry.register(
-        "fixed.split", "1.0.0",
+        "fixed.split",
+        "1.0.0",
         lambda: FixedArbiter(ArbitrationAction.SPLIT, seller_bps=5000),
     )
     registry.register("manual", "1.0.0", lambda: ManualArbiter())
@@ -164,8 +167,14 @@ def _build(args: argparse.Namespace) -> _Components:
     evidence_store = EvidenceStore(Path(args.db).with_suffix(".evidence"), clock=clock, index=store)
     registry = _build_registry(evidence_store)
     engine = TradeEngine(
-        store, ledger, evidence_store, registry, clock, engine_ids,
-        signers=demo_signers(), timeout_actor=TIMEOUT_ACTOR,
+        store,
+        ledger,
+        evidence_store,
+        registry,
+        clock,
+        engine_ids,
+        signers=demo_signers(),
+        timeout_actor=TIMEOUT_ACTOR,
     )
     return _Components(engine, store, ledger, evidence_store, registry, clock)
 
@@ -294,8 +303,12 @@ def _artifact_digest(args: argparse.Namespace) -> tuple[str, int]:
 def _cmd_init(args: argparse.Namespace) -> int:
     c = _build(args)
     version = c.store.schema_version()
-    _emit(args, "init", {"user_version": version},
-          f"initialized {args.db} at schema version {version}")
+    _emit(
+        args,
+        "init",
+        {"user_version": version},
+        f"initialized {args.db} at schema version {version}",
+    )
     return EXIT_OK
 
 
@@ -316,15 +329,20 @@ def _cmd_propose(args: argparse.Namespace) -> int:
         delivery_deadline=c.clock.now() + timedelta(seconds=args.delivery_timeout),
     )
     view = c.engine.propose(trade_id=args.trade_id, buyer=buyer, seller=seller, terms=terms)
-    _emit(args, "propose", {"trade_id": args.trade_id, "status": view.status.value},
-          f"proposed {args.trade_id} -> {view.status.value}")
+    _emit(
+        args,
+        "propose",
+        {"trade_id": args.trade_id, "status": view.status.value},
+        f"proposed {args.trade_id} -> {view.status.value}",
+    )
     return EXIT_OK
 
 
 def _cmd_fund(args: argparse.Namespace) -> int:
     c = _build(args)
-    view = c.engine.fund(trade_id=args.trade_id, actor=_buyer(c.store, args.trade_id),
-                           command_id=args.command_id)
+    view = c.engine.fund(
+        trade_id=args.trade_id, actor=_buyer(c.store, args.trade_id), command_id=args.command_id
+    )
     _emit(args, "fund", _view_to_data(view), f"funded {args.trade_id} -> {view.status.value}")
     return EXIT_OK
 
@@ -344,8 +362,12 @@ def _cmd_deliver(args: argparse.Namespace) -> int:
         evidence_refs=(),
         submitted_at=c.clock.now(),
     )
-    view = c.engine.deliver(trade_id=args.trade_id, actor=_seller(c.store, args.trade_id),
-                             delivery=delivery, command_id=args.command_id)
+    view = c.engine.deliver(
+        trade_id=args.trade_id,
+        actor=_seller(c.store, args.trade_id),
+        delivery=delivery,
+        command_id=args.command_id,
+    )
     _emit(args, "deliver", _view_to_data(view), f"delivered {args.trade_id} -> {view.status.value}")
     return EXIT_OK
 
@@ -365,16 +387,25 @@ def _cmd_evidence_add(args: argparse.Namespace) -> int:
         media_type=args.media_type,
         command_id=args.command_id,
     )
-    _emit(args, "evidence", {"trade_id": args.trade_id, "kind": args.kind,
-                             "sha256": sha256_hex(data), "status": view.status.value},
-          f"attached {args.kind} evidence to {args.trade_id}")
+    _emit(
+        args,
+        "evidence",
+        {
+            "trade_id": args.trade_id,
+            "kind": args.kind,
+            "sha256": sha256_hex(data),
+            "status": view.status.value,
+        },
+        f"attached {args.kind} evidence to {args.trade_id}",
+    )
     return EXIT_OK
 
 
 def _cmd_verify(args: argparse.Namespace) -> int:
     c = _build(args)
-    view = c.engine.verify(trade_id=args.trade_id, actor=_buyer(c.store, args.trade_id),
-                            command_id=args.command_id)
+    view = c.engine.verify(
+        trade_id=args.trade_id, actor=_buyer(c.store, args.trade_id), command_id=args.command_id
+    )
     _emit(args, "verify", _view_to_data(view), f"verified {args.trade_id} -> {view.status.value}")
     return EXIT_OK
 
@@ -382,8 +413,11 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 def _cmd_dispute(args: argparse.Namespace) -> int:
     c = _build(args)
     view = c.engine.dispute(
-        trade_id=args.trade_id, actor=_buyer(c.store, args.trade_id),
-        reason_code="manual", claim=args.reason, command_id=args.command_id,
+        trade_id=args.trade_id,
+        actor=_buyer(c.store, args.trade_id),
+        reason_code="manual",
+        claim=args.reason,
+        command_id=args.command_id,
     )
     _emit(args, "dispute", _view_to_data(view), f"disputed {args.trade_id} -> {view.status.value}")
     return EXIT_OK
@@ -393,20 +427,26 @@ def _cmd_arbitrate(args: argparse.Namespace) -> int:
     c = _build(args)
     action = ArbitrationAction(args.action)
     seller_bps = args.seller_bps if action is ArbitrationAction.SPLIT else None
-    decision = ArbitrationDecision(action=action, seller_bps=seller_bps,
-                                   reason=f"cli:{action.value}")
-    view = c.engine.arbitrate(
-        trade_id=args.trade_id, actor=_ARBITER, command_id=args.command_id, decision=decision,
+    decision = ArbitrationDecision(
+        action=action, seller_bps=seller_bps, reason=f"cli:{action.value}"
     )
-    _emit(args, "arbitrate", _view_to_data(view),
-          f"arbitrated {args.trade_id} -> {view.status.value}")
+    view = c.engine.arbitrate(
+        trade_id=args.trade_id,
+        actor=_ARBITER,
+        command_id=args.command_id,
+        decision=decision,
+    )
+    _emit(
+        args, "arbitrate", _view_to_data(view), f"arbitrated {args.trade_id} -> {view.status.value}"
+    )
     return EXIT_OK
 
 
 def _cmd_settle(args: argparse.Namespace) -> int:
     c = _build(args)
-    view = c.engine.settle(trade_id=args.trade_id, actor=_buyer(c.store, args.trade_id),
-                            command_id=args.command_id)
+    view = c.engine.settle(
+        trade_id=args.trade_id, actor=_buyer(c.store, args.trade_id), command_id=args.command_id
+    )
     _emit(args, "settle", _view_to_data(view), f"settled {args.trade_id} -> {view.status.value}")
     return EXIT_OK
 
@@ -415,8 +455,11 @@ def _cmd_cancel(args: argparse.Namespace) -> int:
     c = _build(args)
     consent = tuple(args.consent.split(",")) if args.consent else None
     view = c.engine.cancel(
-        trade_id=args.trade_id, actor=_buyer(c.store, args.trade_id),
-        reason=args.reason, consent=consent, command_id=args.command_id,
+        trade_id=args.trade_id,
+        actor=_buyer(c.store, args.trade_id),
+        reason=args.reason,
+        consent=consent,
+        command_id=args.command_id,
     )
     _emit(args, "cancel", _view_to_data(view), f"cancelled {args.trade_id} -> {view.status.value}")
     return EXIT_OK
@@ -450,10 +493,13 @@ def _cmd_show(args: argparse.Namespace) -> int:
 def _cmd_timeline(args: argparse.Namespace) -> int:
     c = _build(args)
     events = c.store.load_events(args.trade_id)
-    human = "\n".join(
-        f"{e.seq:3d} {e.event_type:<22} {e.actor.agent_id} {format_event_time(e.created_at)}"
-        for e in events
-    ) or "(empty)"
+    human = (
+        "\n".join(
+            f"{e.seq:3d} {e.event_type:<22} {e.actor.agent_id} {format_event_time(e.created_at)}"
+            for e in events
+        )
+        or "(empty)"
+    )
     _emit(args, "timeline", [e.to_dict() for e in events], human)
     return EXIT_OK
 
@@ -464,10 +510,14 @@ def _cmd_ledger(args: argparse.Namespace) -> int:
     entries = c.ledger.entries(args.trade_id)
     report = c.ledger.reconcile(args.trade_id, view)
     data = {"entries": [_txn_to_data(t) for t in entries], "reconcile": _reconcile_to_data(report)}
-    human = "\n".join(
-        f"{t.txn_id} {t.op} {t.amount.minor} {t.amount.currency} {t.account_from}->{t.account_to}"
-        for t in entries
-    ) or "(no entries)"
+    human = (
+        "\n".join(
+            f"{t.txn_id} {t.op} {t.amount.minor} {t.amount.currency}"
+            f" {t.account_from}->{t.account_to}"
+            for t in entries
+        )
+        or "(no entries)"
+    )
     human += f"\nreconcile_ok={report.ok}"
     _emit(args, "ledger", data, human)
     return EXIT_OK
@@ -570,20 +620,33 @@ def _build_report(view: TradeView, events: list[TradeEvent]) -> list[dict]:
         elif isinstance(payload, ArbitrationDecided):
             decided_by = payload.decided_by
     return [
-        {"dimension": "状态归属", "without": "三方各记一份，谁最新没人知道",
-         "with": f"唯一事件流，当前状态 {view.status.value}"},
-        {"dimension": "版本是哪个", "without": "附件命名 final_v3.zip",
-         "with": f"manifest {manifest}（{n_artifacts} 个 artifact）" if manifest else "未交付"},
-        {"dimension": "测试过没过", "without": "卖方口头说过了",
-         "with": verification or "未验证"},
-        {"dimension": "钱在哪", "without": "悬在通道里，靠人肉对账",
-         "with": f"escrow {escrow} {currency}"},
-        {"dimension": "争议何时截止", "without": "没有截止，无限期拖",
-         "with": dispute_deadline or "无争议"},
-        {"dimension": "谁裁决", "without": "谁声音大谁赢",
-         "with": decided_by or "无裁决"},
-        {"dimension": "事后复盘", "without": "聊天记录翻不到",
-         "with": f"{view.version} 个事件，state_hash {view.state_hash[:16]}…"},
+        {
+            "dimension": "状态归属",
+            "without": "三方各记一份，谁最新没人知道",
+            "with": f"唯一事件流，当前状态 {view.status.value}",
+        },
+        {
+            "dimension": "版本是哪个",
+            "without": "附件命名 final_v3.zip",
+            "with": f"manifest {manifest}（{n_artifacts} 个 artifact）" if manifest else "未交付",
+        },
+        {"dimension": "测试过没过", "without": "卖方口头说过了", "with": verification or "未验证"},
+        {
+            "dimension": "钱在哪",
+            "without": "悬在通道里，靠人肉对账",
+            "with": f"escrow {escrow} {currency}",
+        },
+        {
+            "dimension": "争议何时截止",
+            "without": "没有截止，无限期拖",
+            "with": dispute_deadline or "无争议",
+        },
+        {"dimension": "谁裁决", "without": "谁声音大谁赢", "with": decided_by or "无裁决"},
+        {
+            "dimension": "事后复盘",
+            "without": "聊天记录翻不到",
+            "with": f"{view.version} 个事件，state_hash {view.state_hash[:16]}…",
+        },
     ]
 
 
@@ -679,12 +742,109 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     return run_scenarios(args.scenario)
 
 
+# -- anchor commands ------------------------------------------------------
+
+
+def _anchor_failed(args: argparse.Namespace, reason: str) -> int:
+    """Report a failed anchor verification: ``FAILED`` or a JSON error envelope."""
+    if args.json:
+        _emit_err(args, "anchor verify", "AnchorVerificationError", reason)
+    else:
+        print(f"FAILED: {reason}", file=sys.stderr)
+    return EXIT_INTEGRITY
+
+
+def _cmd_anchor_export(args: argparse.Namespace) -> int:
+    c = _build(args)
+    signer_did = args.signer_did or ARBITER_DID
+    signer = demo_signers().get(signer_did)
+    if signer is None:
+        raise CommandRejectedError(
+            GuardViolation(f"unknown anchor signer {signer_did!r}: not in demo_signers()")
+        )
+    events = c.store.load_events(args.trade_id)
+    if not events:
+        raise CommandRejectedError(
+            GuardViolation(f"trade {args.trade_id!r} has no events to anchor")
+        )
+    anchor = export_anchor(
+        args.trade_id, events, signer=signer, timestamp=format_event_time(c.clock.now())
+    )
+    # Deterministic artefact: sorted keys, two-space indent, one trailing newline.
+    text = json.dumps(anchor, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    output = Path(args.output)
+    try:
+        output.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise CommandRejectedError(
+            GuardViolation(f"cannot write anchor file {output}: {exc}")
+        ) from exc
+
+    sth = anchor["sth"]
+    data = {
+        "schema": anchor["schema"],
+        "trade_id": anchor["trade_id"],
+        "exported_at": anchor["exported_at"],
+        "tree_size": anchor["tree_size"],
+        "merkle_root": anchor["merkle_root"],
+        "signer_did": sth["signer_did"],
+        "output": str(output),
+    }
+    human = (
+        f"anchored {anchor['trade_id']}: tree_size={anchor['tree_size']}\n"
+        f"  merkle_root={anchor['merkle_root']}\n"
+        f"  signer_did={sth['signer_did']}\n"
+        f"  output={output}"
+    )
+    _emit(args, "anchor export", data, human)
+    return EXIT_OK
+
+
+def _cmd_anchor_verify(args: argparse.Namespace) -> int:
+    """Verify an anchor file offline -- no ``--db``, no store, no network."""
+    path = Path(args.file)
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return _anchor_failed(args, f"cannot read {path}: {exc}")
+    try:
+        document = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        return _anchor_failed(args, f"invalid_json:{exc.msg} (line {exc.lineno})")
+    if not isinstance(document, dict):
+        return _anchor_failed(args, "anchor_not_a_mapping")
+
+    report = verify_anchor_file(document)
+    if not report["ok"]:
+        return _anchor_failed(args, str(report["reason"]))
+
+    data = {
+        "ok": True,
+        "reason": report["reason"],
+        "trade_id": report["trade_id"],
+        "tree_size": report["tree_size"],
+        "merkle_root": report["merkle_root"],
+        "signer_did": report["signer_did"],
+        "file": str(path),
+    }
+    human = (
+        f"OK: anchor verified (trade {report['trade_id']}, "
+        f"tree_size={report['tree_size']})\n"
+        f"  merkle_root={report['merkle_root']}\n"
+        f"  signer_did={report['signer_did']}\n"
+        f"  reason={report['reason']}"
+    )
+    _emit(args, "anchor verify", data, human)
+    return EXIT_OK
+
+
 # -- parser ---------------------------------------------------------------
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agent-deal",
-                                     description="agent-to-agent escrow state machine")
+    parser = argparse.ArgumentParser(
+        prog="agent-deal", description="agent-to-agent escrow state machine"
+    )
     parser.add_argument("--db", required=False, default=None, help="SQLite database path")
     parser.add_argument("--clock", choices=["real", "fake"], default="real")
     parser.add_argument("--now", type=_iso_datetime, help="ISO timestamp (--clock fake only)")
@@ -762,8 +922,9 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("show", "timeline", "ledger"):
         sp = sub.add_parser(name)
         sp.add_argument("--trade-id", required=True)
-        sp.set_defaults(handler={"show": _cmd_show, "timeline": _cmd_timeline,
-                                 "ledger": _cmd_ledger}[name])
+        sp.set_defaults(
+            handler={"show": _cmd_show, "timeline": _cmd_timeline, "ledger": _cmd_ledger}[name]
+        )
 
     p = sub.add_parser("audit")
     audit_target = p.add_mutually_exclusive_group(required=True)
@@ -786,6 +947,17 @@ def build_parser() -> argparse.ArgumentParser:
                    default="all")
     p.set_defaults(handler=_cmd_demo)
 
+    p = sub.add_parser("anchor")
+    anchor_sub = p.add_subparsers(dest="anchor_action", required=True)
+    ap = anchor_sub.add_parser("export")
+    ap.add_argument("--trade-id", required=True)
+    ap.add_argument("--output", required=True)
+    ap.add_argument("--signer-did", default=None)
+    ap.set_defaults(handler=_cmd_anchor_export)
+    ap = anchor_sub.add_parser("verify")
+    ap.add_argument("--file", required=True)
+    ap.set_defaults(handler=_cmd_anchor_verify)
+
     return parser
 
 
@@ -794,7 +966,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.clock == "real" and getattr(args, "now", None) is not None:
         parser.error("--now requires --clock fake")
-    if args.command != "demo" and not args.db:
+    # `anchor verify` is a pure offline check of a file, so it must work with no
+    # database configured at all (that is the point of the anchor).
+    offline = args.command == "anchor" and getattr(args, "anchor_action", None) == "verify"
+    if args.command != "demo" and not offline and not args.db:
         parser.error("--db is required")
 
     try:

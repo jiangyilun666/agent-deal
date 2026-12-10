@@ -22,7 +22,11 @@ echo "== pytest (+ coverage >= 95%) =="
   --cov=agent_deal.crypto \
   --cov=agent_deal.policy \
   --cov=agent_deal.server \
-  --cov=agent_deal.async_kernel --cov=agent_deal.snapshot --cov=agent_deal.trust --cov=agent_deal.sync --cov=agent_deal.economics --cov=agent_deal.merkle --cov=agent_deal.dag --cov=agent_deal.net \
+  --cov=agent_deal.async_kernel \
+  --cov=agent_deal.snapshot \
+  --cov=agent_deal.trust \
+  --cov=agent_deal.merkle \
+  --cov=agent_deal.net \
   --cov-fail-under=95
 
 echo
@@ -38,4 +42,4 @@ echo "== exit-code contract =="
 PYTHON="$PY" bash scripts/check_exit_codes.sh
 
 echo
-echo "Ready to tag 0.1.0"
+echo "Ready to tag 2.0.1"

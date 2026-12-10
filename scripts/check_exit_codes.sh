@@ -15,8 +15,10 @@ PY="${PYTHON:-python}"
 export PYTHONPATH="src${PYTHONPATH:+:$PYTHONPATH}"
 NOW="2024-01-01T00:00:00.000000Z"
 ARTIFACT="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-BUYER="did:key:z6Mkj4GWMDNV95uSDogdoUTSNTZTTPc6ik8rA6RFv53YTqk8"
-SELLER="did:key:z6MkpHFupadayZsGd1DhKKKLUT2hD7rB6vMKebP6xRLb9g1i"
+# v2.0.0 requires every event to be signed, so these must be DIDs the CLI
+# actually holds keys for: the deterministic demo keyring.
+BUYER="did:key:z6MkomENxW5fgjs2vZoUbYmqPcPiUF4abFGTtuKqJ5eerbB9"
+SELLER="did:key:z6MkjvmQkbd8bo8ofJsGUdw3CDNey6Q2ZPhfhV7fApi4Rfww"
 
 # Native (not MSYS) temp dir: the venv Python cannot open a "/tmp/..." path on Windows.
 TMP="$("$PY" -c 'import tempfile; print(tempfile.mkdtemp(prefix="agent-deal-exit-"))')"

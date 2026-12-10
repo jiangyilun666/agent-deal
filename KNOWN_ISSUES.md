@@ -1,48 +1,49 @@
 # Known Issues
 
-Issues found while delivering 0.1.0 that are **intentionally deferred to 0.1.1**.
-Nothing here changes the correctness of the state machine; most are scalability or
-scope notes.
+**Current state: 2.0.x.** This is not a bug tracker — it is an honest list of
+limits that still apply to the code on `main`. Old progress notes and
+already-fixed entries have been removed; everything below was re-verified
+against the current source.
 
-## Correctness / semantics
+## Cryptography
 
-1. **`verify` 的 `duration_ms` 恒为 0**。谓词耗时非确定，进 payload 会让事件哈希不可重放。
-   需要真实耗时的场景应写进 `metadata`。见 DESIGN.md「与初稿的偏差记录」第 7 条。
-2. **tick 的仲裁超时固定 refund**，不读 `terms.arbitration_policy`。这是有意的保守默认
-   （沉默即升级时退款最不坏），不是 bug。见第 5 条偏差记录。
-3. **`deliver --artifact-hash` 的 `size_bytes` 恒为 0**。只给了哈希、没有文件时无法知道大小；
-   `--artifact-file` 会填入真实大小。审计只看 sha256，大小不参与判定。
+1. **Ed25519 是纯 Python 参考实现，非常量时间。** `src/agent_deal/crypto/ed25519.py`
+   以 RFC 8032 向量为准、逐行可审计，但没有做侧信道加固，不是生产签名器。生产环境
+   应把 HSM / KMS / `cryptography` 后端放到 `KeyProvider` 后面，事件信封不变。见
+   README「Cryptography honesty」。
 
-## Scalability
+## Bookkeeping / storage
 
-4. **CLI 每个命令都从事件流重建账本**（`_build` 里的 `repair_ledger_from_events`）。
-   MockLedger 是内存态，这是跨进程一致性的代价；代价是 O(总事件数)/命令。
-   0.1.1 可以考虑把账本快照落盘。
-5. **`audit --all` 逐笔重建账本**，大库上偏慢；同样可以靠账本快照缓解。
+2. **`MockLedger` 是内存态派生视图，进程重启即丢。** CLI 每个命令的 `_build` 都会先
+   调用 `repair_ledger_from_events` 从事件流重建账本（`cli/main.py`），否则 `fund` 的
+   reserve 会在 `settle` 之前消失。代价是 O(总事件数)/命令；账本快照落盘是后续工作。
 
-## Tooling / environment
+## Policies
 
-6. **退出码脚本里的 concurrency / infrastructure 是模拟的**：并发冲突本身是环境条件，
-   脚本用 `python -c` 注入，不是在 shell 里真跑两个写者。真实 CLI 路径（argparse / 派发 /
-   退出码映射）仍然被完整执行。
-7. **golden 快照依赖 `PYTHONIOENCODING=utf-8`**：Windows 控制台默认 GBK，不设该变量会把
-   golden 写成 GBK。`tests/golden/_regenerate.py` 与所有测试子进程都已带这个变量。
-8. **`python -m build` 用 `--no-isolation`**：需要当前环境已装 hatchling（`pip install -e .` 会带）。
-   CI 的 release job 显式装了 `build`。
-9. **symlink 测试在 Windows 本地跳过**：环境不允许创建 symlink；CI（Linux）上会跑。
+3. **`PytestPredicate` 刻意未实现**：构造即抛 `NotImplementedError`
+   （`policies/builtin.py`）。在交付目录里跑 pytest 等价于执行对方提交的任意代码，
+   想开启必须自己实现并显式承担风险；默认路径是只读 `test_report` 的
+   `TestReportPredicate`。
+
+## Anchoring
+
+4. **`anchor export` 只导出、不发布。** 导出的 `agent-deal/anchor/v1` 携带 Merkle 根
+   与签名 STH（`agent-deal/sth/v1`），但工具不会把根 / STH 发布到任何外部透明日志或
+   第三方——外部不可篡改性需要运维自己把 `merkle_root` / `sth` 归档到另一个信任域。
+5. **`anchor verify` 不联网。** 它重算 Merkle 根、核对 `tree_size` 并校验 STH 的
+   Ed25519 签名，即「文件自洽性 + 签名」；它**不**确认「这条根已被公共日志收录」，
+   两者不要混淆。
+
+## V2 引入的诚实边界（仍然成立）
+
+6. **DID 只校验标识符**：没有 DID 文档解析器（`did:key` 不校验签名持有，`did:web` 不拉取 HTTPS 文档）。
+7. **OTLP 是 JSON 结构**：`resourceSpans` / `scopeSpans` / `spans` 字段对齐 OTel-JSON，但不是 protobuf/gRPC 编码；需要 gRPC 的部署要走 Collector 转换。
+8. **`KeyringProvider` 是 mock**：密钥写进 JSON 文件，不是硬件信任根；不要当作 TPM / Secure Enclave 使用。
+9. **注入扫描是启发式**：正则命中常见措辞，不是完备的 prompt-injection 防护；LLM 验证器仍必须把交付字节当不可信输入。
+10. **Watcher 是单进程 daemon**：不跨节点协调，多实例部署需要外部 leader 选举。
 
 ## Scope / non-goals（不是 bug）
 
-10. **`MockLedger` 不持久化**、**哈希链只发现篡改**、**不做分布式协调**、**不做真实资金**——
-    这些都是 README 的 Non-goals，见 [SECURITY.md](SECURITY.md)。
-11. **`PytestPredicate` 未实现**：构造即抛 `NotImplementedError`，因为执行交付物 = 执行任意代码。
-12. **证据存储不加密**：CAS 是明文内容寻址，见 SECURITY.md 第 6 条。
-
-## V2（0.2.0）新增的诚实边界
-
-13. **DID 只校验标识符**：没有 DID 文档解析器（`did:key` 不校验签名持有，`did:web` 不拉取 HTTPS 文档）。
-14. **OTLP 是 JSON 结构**：`resourceSpans` / `scopeSpans` / `spans` 字段对齐 OTel-JSON，但不是 protobuf/gRPC 编码；需要 gRPC 的部署要走 Collector 转换。
-15. **`KeyringProvider` 是 mock**：stdlib 没有跨平台 Keychain API，它把密钥写进 `~/.agent-deal/keyring.json`；不要当作硬件信任根。
-16. **注入扫描是启发式**：正则命中常见措辞，不是完备的 prompt-injection 防护；LLM 验证器仍必须把交付字节当不可信输入。
-17. **Watcher 是单进程 daemon**：不跨节点协调，多实例部署需要外部 leader 选举。
-18. **事件 schema 升到 v2 但没有 upcast**：0.1.0 写入的库在 0.2.0 下 `TradeEvent.from_dict` 会因缺 `trace_id` / `span_id` 被 `strict_mapping` 拒绝；要么重建库，要么在 0.2.1 写一个 v1→v2 upcast（补空 trace 字段）。
+- `MockLedger` 不持久化、哈希链只**发现**篡改、不做分布式协调、不做真实资金——见
+  [SECURITY.md](SECURITY.md) 与 README 的 Non-goals。
+- 单机 SQLite：没有 validator set、没有 BFT、没有 P2P 同步层。

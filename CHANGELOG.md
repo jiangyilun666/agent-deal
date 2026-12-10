@@ -1,3 +1,20 @@
+## [2.0.1] - 2026-12-10
+
+### Added
+
+- `anchor` subcommand: `anchor export --trade-id <id> --output <file>` writes an
+  `agent-deal/anchor/v1` file (leaves + `merkle_root` + `tree_size` + a signed
+  `sth`), and `anchor verify --file <file>` re-checks root, tree size and the
+  Ed25519 STH signature offline, without `--db` and without touching the network.
+
+### Fixed
+
+- **Integration interface mismatch**: the agent-sandbox signed attestation
+  envelope now matches `SandboxAttestationPredicate`, so a real sandbox receipt
+  verifies end-to-end instead of failing on shape.
+- **Linux CI regression**: golden fixtures are normalised for CRLF/LF so the
+  snapshots compare byte-for-byte on the Linux runners.
+
 ## [2.0.0] - 2026-12-10
 
 ### Changed (breaking)

@@ -124,11 +124,14 @@ JSON of the form:
   "issuer_did":      "did:key:...",     // MUST be on the verifier's allow-list
   "tool":            "agent-sandbox",
   "contract_digest": "sha256:...",      // optional: the agreed interface
-  "receipt":         { /* tool-specific; the manifest binding reads .artifacts */ },
+  "receipt":         { "success": true, /* tool-specific; the manifest binding reads .artifacts */ },
   "issued_at":       "timestamp",
   "signature":       "128 hex"          // Ed25519 over canonical_json(this minus signature)
 }
 ```
+
+`receipt.success` must be exactly `true`; a correctly signed deny attestation is
+rejected with `attestation_denied` and cannot release escrow.
 
 ---
 
@@ -141,14 +144,47 @@ test-suite.
 
 ---
 
-## 6. Verification recipe (no library required)
+## 6. Verification recipe
+
+### 6.1 Offline anchor verification (recommended)
+
+The reference CLI exports an anchor file and verifies it without contacting any
+network:
+
+```bash
+# export: Merkle root + signed STH over the trade's event hashes
+python -m agent_deal --db trade.db anchor export --trade-id <id> --output anchor.json
+
+# verify: recompute the root, check tree size and the Ed25519 STH signature, offline
+python -m agent_deal anchor verify --file anchor.json
+```
+
+`anchor.json` is of the form:
+
+```jsonc
+{
+  "schema":       "agent-deal/anchor/v1",
+  "leaves":       [ {"seq": 1, "event_hash": "64 hex", "state_hash": "64 hex"}, ... ],
+  "merkle_root":  "64 hex",
+  "tree_size":    3,
+  "sth":          { /* agent-deal/sth/v1, Ed25519-signed */ }
+}
+```
+
+`anchor verify` checks the file's **internal consistency** (the leaves build the
+declared root, `tree_size` matches) and the **STH signature**; it does **not**
+contact a public transparency log. Exporting is not publishing: an operator who
+wants external immutability must publish the exported `merkle_root` / `sth`
+somewhere outside this tool.
+
+### 6.2 Manual re-verification (no library required)
 
 1. Decode the event JSON.
 2. Recompute `event_hash` (§2.1) with a JCS encoder; compare to the stored hash.
 3. Check `prev_hash` chains to the previous event's hash.
 4. Rebuild the signing payload (§2.2); verify the Ed25519 signature against the
    public key inside `signer_did`.
-5. For a snapshot: recompute the Merkle root over the event hashes and compare
-   to the anchored root.
+5. For a snapshot: recompute the Merkle root over the event hashes (RFC 6962
+   leaf/inner hashing) and compare to the anchored root.
 
 See [README.md](README.md#如何独立复验) for a worked example.
