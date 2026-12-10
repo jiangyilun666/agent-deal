@@ -113,6 +113,20 @@ class _Components:
     clock: Clock
 
 
+#: The components built by the command currently running (see ``_build``).
+#: ``main`` may be called in-process (tests, embedding), and a SQLite handle left
+#: to the garbage collector keeps the database file locked on Windows.
+_OPEN_COMPONENTS: _Components | None = None
+
+
+def _close_open_components() -> None:
+    """Close the store built by the last command, if any."""
+    global _OPEN_COMPONENTS
+    components, _OPEN_COMPONENTS = _OPEN_COMPONENTS, None
+    if components is not None:
+        components.store.close()
+
+
 def _build_registry(evidence_store: EvidenceStore) -> PolicyRegistry:
     registry = PolicyRegistry()
     registry.register("always.pass", "1.0.0", lambda: AlwaysPassPredicate())
@@ -176,7 +190,10 @@ def _build(args: argparse.Namespace) -> _Components:
         signers=demo_signers(),
         timeout_actor=TIMEOUT_ACTOR,
     )
-    return _Components(engine, store, ledger, evidence_store, registry, clock)
+    global _OPEN_COMPONENTS
+    components = _Components(engine, store, ledger, evidence_store, registry, clock)
+    _OPEN_COMPONENTS = components
+    return components
 
 
 # -- output helpers -------------------------------------------------------
@@ -995,3 +1012,7 @@ def main(argv: list[str] | None = None) -> int:
     except AgentDealError as exc:
         _emit_err(args, args.command, type(exc).__name__, str(exc))
         return EXIT_UNCLASSIFIED
+    finally:
+        # Release the database handle deterministically: in-process callers must
+        # be able to delete or replace the file once the command has finished.
+        _close_open_components()
