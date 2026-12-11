@@ -1,3 +1,22 @@
+## [2.1.1] - 2026-12-11
+
+### Fixed
+
+- **Missing conformance test**: added `tests/test_spec_conformance.py`, which
+  loads `spec/conformance-tests/cases.json`, validates every fixture against the
+  JSON Schemas, re-checks signatures and artifact digests, and asserts the
+  policy-hint mapping. It runs as part of `pytest`; the 2.1.0 changelog claimed
+  this file before it existed.
+- **Fail-closed documentation**: the `agent-supply` opt-out is
+  `--ignore-unknown`; `--fail-on-unknown` is the stricter gate, not an exception.
+
+### Changed
+
+- Demoted the cross-component contract from "Spec 1.0" to **Draft Interop Spec
+  (v0.1)**: `spec_version` is `0.1.0` and the schema `$id` values live under
+  `spec/0.1/`. The contract has one reference implementation and no external
+  adopter yet.
+
 ## [2.1.0] - 2026-12-11
 
 ### Added

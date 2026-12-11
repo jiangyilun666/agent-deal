@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/jiangyilun666/agent-deal/spec/1.0/attestation-envelope.schema.json",
+  "$id": "https://github.com/jiangyilun666/agent-deal/spec/0.1/attestation-envelope.schema.json",
   "title": "SandboxAttestationEnvelope",
   "description": "Language-agnostic execution attestation envelope consumed by agent-deal.",
   "type": "object",

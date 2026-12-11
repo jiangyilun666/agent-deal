@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/jiangyilun666/agent-deal/spec/1.0/policy-hint.schema.json",
+  "$id": "https://github.com/jiangyilun666/agent-deal/spec/0.1/policy-hint.schema.json",
   "title": "SandboxPolicyHint",
   "description": "Language-agnostic policy hint emitted by agent-supply and consumed by agent-sandbox.",
   "type": "object",

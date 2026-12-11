@@ -1,4 +1,9 @@
-# Agent Trust Stack Spec 1.0
+# Agent Trust Stack — Draft Interop Spec (v0.1)
+
+> **Status: draft (`0.1.0`).** This contract has **one reference implementation**
+> and **no external adopter yet**. It is published so a second implementation can
+> be written against it and disagree with us in public; it is not a stable
+> standard and the name is not a conformance claim.
 
 This directory is the language-agnostic contract between the four components.
 It is deliberately independent of Python: an implementation in any language can
@@ -61,7 +66,9 @@ published. They are test vectors, not production identities.
 
 ## Versioning
 
-This is spec version `1.0.0`. Additive optional fields are not allowed under the
-current `additionalProperties: false` schemas; a future version must change the
-schema `$id` and the envelope/policy `version` fields. Breaking changes require a
-new major spec version and new conformance vectors.
+This is draft spec version `0.1.0`. The version marks "first draft published",
+not "stable": while only one implementation exists, additive and clarifying
+changes may land in a new `0.1.x` draft revision. Optional fields are not
+allowed under the current `additionalProperties: false` schemas; a later version
+must change the schema `$id` and the envelope/policy `version` fields. Breaking
+changes require a new draft revision and new conformance vectors.
