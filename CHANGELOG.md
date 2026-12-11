@@ -1,3 +1,17 @@
+## [2.1.3] - 2026-12-11
+
+### Added
+
+- `reproduce.sh` (Linux/macOS) and `reproduce.bat` (Windows): one command
+  creates a throw-away virtualenv, installs the four components in editable
+  mode (shallow-cloning missing sibling repos), runs all four test suites, the
+  full-stack demo and the six conformance vectors, then prints
+  `✅ ALL TESTS PASSED - ATS STACK IS FULLY REPRODUCIBLE`. `--fast` skips the
+  suites and gives the demo + vector proof.
+- `REPRODUCE.md`: one-page instructions, the measured runtime, and the real
+  terminal output from this machine.
+- The README now opens with the one-command reproduction line.
+
 ## [2.1.2] - 2026-12-11
 
 ### Fixed
@@ -243,5 +257,5 @@ at [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - 见 [SECURITY.md](SECURITY.md)。
 
-[Unreleased]: https://github.com/jiangyilun666/agent-deal/compare/v2.1.2...HEAD
+[Unreleased]: https://github.com/jiangyilun666/agent-deal/compare/v2.1.3...HEAD
 [0.1.0]: https://github.com/jiangyilun666/agent-deal/tree/0.1.0

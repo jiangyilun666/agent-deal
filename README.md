@@ -1,5 +1,7 @@
 # Agent Settlement & Dispute Receipt Profile (SCITT Profile)
 
+> 🚀 **Want to see it in action right now?** Run `./reproduce.sh` (or `reproduce.bat` on Windows) to verify the entire stack with one command — all four test suites, the full-stack demo and the 6 conformance vectors, ending with `✅ ATS STACK IS FULLY REPRODUCIBLE`. Use `--fast` for just the demo + vectors.
+
 > ⚠️ **本项目不是分布式共识网络，而是单节点的、基于 SCITT 的回执与争议状态机参考实现。**
 > 没有 validator set、没有 BFT、没有 P2P 同步层；所有事件单节点落库、签名、可外部锚定。
 
@@ -15,7 +17,7 @@ dispute resolution, with signed, append-only, externally-anchorable events.
 > by a gateway, and `anchor verify` checks local file consistency plus the STH
 > signature — not public-log inclusion.
 
-版本 `2.1.2` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
+版本 `2.1.3` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
 
 ## Language-agnostic spec（Draft Interop Spec v0.1）
 
@@ -116,7 +118,7 @@ the event envelope does not change.
 | P5 | 命令引擎：TradeEngine + tick 驱动器 + repair | ✅ |
 | P6 | CLI：argparse 零依赖、JSON envelope、audit/report | ✅ |
 | P7 | demo + 报告 + fixtures + 退出码脚本 | ✅ |
-| P8 | 文档与 2.1.2 | ✅ |
+| P8 | 文档与 2.1.3 | ✅ |
 
 ### 当前进度：领域内核（P1）+ 事件存储（P2）+ 证据与账本（P3）+ 策略（P4）+ 引擎（P5）+ CLI（P6）+ demo（P7）
 
@@ -542,7 +544,7 @@ agent-deal/
 
 ## 路线图
 
-`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.1.2`（**已完成，2.1.2**）
+`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.1.3`（**已完成，2.1.3**）
 
 每个阶段以测试组全绿 + 覆盖率为准入门槛，不是一个笼统的"写完了"。
 
