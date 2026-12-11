@@ -1,0 +1,92 @@
+name: Feature request / integration proposal
+description: Propose an additive change, a new adapter, or a clarification for the draft interop spec.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project is in **maintenance/stability mode**. We prioritize:
+
+        1. spec/metadata consistency,
+        2. making one layer adoptable without the other three,
+        3. keeping released versions stable.
+
+        We explicitly do **not** add new components, move published tags, or
+        rewrite the framework. A good proposal is small, has an acceptance
+        criterion, and states whether it is additive or breaking.
+
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Target layer
+      description: Where should this land?
+      options:
+        - spec/ (schemas, conformance vectors, adoption guide)
+        - agent-deal
+        - agent-sandbox
+        - agent-supply
+        - agent-contract
+        - docs / tooling / CI
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What concrete use case fails or hurts today? Please include evidence.
+      placeholder: "When an external implementation tries to ..., it cannot ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: The smallest change that solves the problem. Include the exact field, schema, or command if you can.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds, other designs, or why doing nothing is worse.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: compatibility
+    attributes:
+      label: Compatibility impact
+      options:
+        - Additive only (no existing consumer breaks)
+        - Requires a new draft spec revision (records/versions change)
+        - Breaking API/CLI change
+        - Docs-only change
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How would a reviewer verify this is done? A test, a vector, or an observable output.
+      placeholder: |
+        - A new conformance vector `...` passes.
+        - `pytest` count increases by N.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I checked that this is not already possible with the current API/spec.
+          required: true
+        - label: This does not require a fifth component or a framework rewrite.
+          required: true
+        - label: I understand this project aims for stability and may decline scope growth.
+          required: true

@@ -1,0 +1,111 @@
+name: Bug report
+description: Report a reproducible defect in an ATS component or the draft interop spec.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a reproducible report.
+
+        **Do not paste private keys, mnemonics, tokens, or unredacted customer
+        data.** A bug report is public; redact first and describe the shape of
+        the secret instead.
+
+        This project is in maintenance/stability mode: fixes are welcome,
+        new components are not. Bugs in the draft spec's vectors are the most
+        valuable reports we can get.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      description: Which layer does this reproduce in?
+      options:
+        - agent-deal (state machine, CLI, evidence, policy)
+        - agent-sandbox (policy enforcement, attestation)
+        - agent-supply (AST audit, typosquatting, policy hint)
+        - agent-contract (MCP adapter, guards, solver)
+        - spec/ (schemas, conformance vectors, adoption guide)
+        - docs / metadata (README, CHANGELOG, links)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Release tag, PyPI version, or the 40-character commit SHA.
+      placeholder: "e.g. v2.1.2 / commit ed90ee0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, language/runtime, and the exact invocation.
+      placeholder: |
+        OS: Ubuntu 24.04 / Windows 11
+        Runtime: Python 3.12.4 (or Node 22, Go 1.23, ...)
+        Command: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: A minimal, deterministic sequence. Link a gist or repo if it is long.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What the spec, README, or CLI contract says should happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What happened instead. Include the exit code and the reason string.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / evidence (redacted)
+      description: Paste only redacted output. For envelopes, the schema-valid JSON skeleton is usually enough.
+      render: text
+    validations:
+      required: false
+
+  - type: input
+    id: conformance
+    attributes:
+      label: Conformance vector (if applicable)
+      description: Name the case in `spec/conformance-tests/cases.json`, e.g. `envelope-invalid-signature.json`.
+      placeholder: "e.g. policy-hint-invalid.json"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I searched the existing issues and this is not a duplicate.
+          required: true
+        - label: I removed private keys, tokens, and personal data from this report.
+          required: true
+        - label: This report describes observed behaviour, not a guess or a design preference.
+          required: true

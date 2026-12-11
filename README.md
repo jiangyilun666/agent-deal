@@ -15,7 +15,7 @@ dispute resolution, with signed, append-only, externally-anchorable events.
 > by a gateway, and `anchor verify` checks local file consistency plus the STH
 > signature — not public-log inclusion.
 
-版本 `2.1.1` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
+版本 `2.1.2` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
 
 ## Language-agnostic spec（Draft Interop Spec v0.1）
 
@@ -25,7 +25,9 @@ non-Python implementations. It is a **draft** (`0.1.0`): one reference
 implementation, no external adopter yet.
 `examples/standalone_attestation_demo.py` shows the
 single-layer path: an external runner emits a spec envelope without importing
-`agent-sandbox`, and `agent-deal` verifies and settles it.
+`agent-sandbox`, and `agent-deal` verifies and settles it. For a non-Python
+implementation, start with
+[`spec/ADOPTION_GUIDE.md`](spec/ADOPTION_GUIDE.md).
 
 ## Scope: 支付前后，不是支付本身
 
@@ -114,7 +116,7 @@ the event envelope does not change.
 | P5 | 命令引擎：TradeEngine + tick 驱动器 + repair | ✅ |
 | P6 | CLI：argparse 零依赖、JSON envelope、audit/report | ✅ |
 | P7 | demo + 报告 + fixtures + 退出码脚本 | ✅ |
-| P8 | 文档与 2.1.1 | ✅ |
+| P8 | 文档与 2.1.2 | ✅ |
 
 ### 当前进度：领域内核（P1）+ 事件存储（P2）+ 证据与账本（P3）+ 策略（P4）+ 引擎（P5）+ CLI（P6）+ demo（P7）
 
@@ -540,7 +542,7 @@ agent-deal/
 
 ## 路线图
 
-`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.1.1`（**已完成，2.1.1**）
+`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.1.2`（**已完成，2.1.2**）
 
 每个阶段以测试组全绿 + 覆盖率为准入门槛，不是一个笼统的"写完了"。
 

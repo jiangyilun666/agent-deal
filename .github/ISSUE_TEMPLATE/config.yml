@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/jiangyilun666/agent-deal/security/policy
+    about: Please report security issues privately, never in a public issue.
+  - name: Draft interop spec & adoption guide
+    url: https://github.com/jiangyilun666/agent-deal/blob/main/spec/ADOPTION_GUIDE.md
+    about: Read the 10-minute integration guide before filing an adoption issue.

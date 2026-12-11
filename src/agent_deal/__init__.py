@@ -160,7 +160,7 @@ from .store import (
     fingerprint_of_draft,
 )
 
-__version__ = "2.1.1"
+__version__ = "2.1.2"
 
 from .async_kernel import AsyncTradeNode
 from .crypto import Ed25519Error, generate_keypair, public_key, sign, verify

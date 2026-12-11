@@ -1,3 +1,21 @@
+## [2.1.2] - 2026-12-11
+
+### Fixed
+
+- Removed the leftover `github.com/example/agent-deal` placeholders from the
+  bottom of this file. `[Unreleased]` now compares against the released
+  `v2.1.2` tag, and `[0.1.0]` points at the real `0.1.0` git tag (that early
+  version was tagged without a GitHub release page, so a release URL would 404).
+
+### Added
+
+- `spec/ADOPTION_GUIDE.md`: a 10-minute integration guide for non-Python
+  implementations — envelope JSON template, RFC 8785 + Ed25519 signing steps,
+  consumer verification order and failure reasons, conformance vectors, and the
+  known limits of the draft.
+- `.github/ISSUE_TEMPLATE/`: structured bug-report and feature-request forms
+  plus `config.yml`, so external adopters can file reproducible reports.
+
 ## [2.1.1] - 2026-12-11
 
 ### Fixed
@@ -225,5 +243,5 @@ at [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - 见 [SECURITY.md](SECURITY.md)。
 
-[Unreleased]: https://github.com/example/agent-deal/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/example/agent-deal/releases/tag/v0.1.0
+[Unreleased]: https://github.com/jiangyilun666/agent-deal/compare/v2.1.2...HEAD
+[0.1.0]: https://github.com/jiangyilun666/agent-deal/tree/0.1.0

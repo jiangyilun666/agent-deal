@@ -17,6 +17,11 @@ produce or verify the documents below without importing this repository.
 | `policy-hint.schema.json` | producer: `agent-supply`; consumer: `agent-sandbox` | Least-privilege policy suggestion for a sandbox. |
 | `conformance-tests/` | any implementation | Input/expected-output JSON vectors. |
 
+Start with **[ADOPTION_GUIDE.md](ADOPTION_GUIDE.md)** if you are implementing
+this in another language: it contains the envelope JSON template, the RFC 8785 +
+Ed25519 signing steps, the consumer verification order with every failure
+reason, and a 10-minute checklist.
+
 The canonical JSON encoding is RFC 8785 (JCS): object keys sort by UTF-16 code
 units, there is no insignificant whitespace, and only `null`, booleans, integers,
 strings, arrays, and objects are allowed. The signature domain is the UTF-8 JSON
