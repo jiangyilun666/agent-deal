@@ -1,3 +1,19 @@
+## [2.1.0] - 2026-12-11
+
+### Added
+
+- Language-agnostic `spec/` directory: JSON Schemas for the signed attestation
+  envelope and the supply policy hint, plus JSON conformance fixtures.
+- `examples/standalone_attestation_demo.py`: an external runner that never
+  imports `agent-sandbox`, emits a spec envelope, and settles a deal.
+- `tests/test_spec_conformance.py` keeps the schemas and golden vectors
+  mechanically checked.
+
+### Changed
+
+- README/test-count and coverage-gate metadata now match the current suite
+  (`934 passed`, 96% full-package coverage, `--cov-fail-under=95`).
+
 ## [2.0.1] - 2026-12-10
 
 ### Added

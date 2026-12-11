@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jiangyilun666/agent-deal/spec/1.0/attestation-envelope.schema.json",
+  "title": "SandboxAttestationEnvelope",
+  "description": "Language-agnostic execution attestation envelope consumed by agent-deal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifact_sha256",
+    "issuer_did",
+    "tool",
+    "receipt",
+    "issued_at",
+    "signature"
+  ],
+  "properties": {
+    "artifact_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the exact artifact bytes; must equal the delivery manifest digest."
+    },
+    "issuer_did": {
+      "type": "string",
+      "pattern": "^did:key:z[1-9A-HJ-NP-Za-km-z]+$",
+      "description": "did:key of the independent attestation issuer."
+    },
+    "tool": {
+      "type": "string",
+      "const": "agent-sandbox"
+    },
+    "receipt": {
+      "type": "object",
+      "description": "Tool-specific receipt. agent-deal accepts success:true or checks_passed:true + verdict:allow."
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp; informational for the predicate."
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{128}$",
+      "description": "64-byte Ed25519 signature as lowercase hex, over canonical JSON of all other fields."
+    }
+  }
+}

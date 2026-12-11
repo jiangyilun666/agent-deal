@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jiangyilun666/agent-deal/spec/1.0/policy-hint.schema.json",
+  "title": "SandboxPolicyHint",
+  "description": "Language-agnostic policy hint emitted by agent-supply and consumed by agent-sandbox.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "source",
+    "filesystem",
+    "network",
+    "shell",
+    "denied_capabilities"
+  ],
+  "properties": {
+    "version": {"const": 1},
+    "source": {"type": "string", "minLength": 1},
+    "filesystem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read_only", "write"],
+      "properties": {
+        "read_only": {"type": "array", "items": {"type": "string"}},
+        "write": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {"enabled": {"type": "boolean"}}
+    },
+    "shell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {"enabled": {"type": "boolean"}}
+    },
+    "denied_capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["shell", "network", "file_read", "file_write"]}
+    }
+  }
+}

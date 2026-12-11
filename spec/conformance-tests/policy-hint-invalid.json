@@ -1,0 +1,19 @@
+{
+  "denied_capabilities": [],
+  "filesystem": {
+    "read_only": [
+      "config/*.json"
+    ],
+    "write": [
+      "out/*.txt"
+    ]
+  },
+  "network": {
+    "enabled": false
+  },
+  "shell": {
+    "enabled": false
+  },
+  "source": "manifest+ast",
+  "version": 2
+}

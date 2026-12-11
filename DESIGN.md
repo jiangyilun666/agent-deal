@@ -1154,7 +1154,7 @@ Trade trd_0192ab…c3f1                      status: REFUNDED (terminal)
 | | T-PROP-02 | 任意合法流：`sum(ledger release+refund) == reserved`（终态必平账） |
 | | T-PROP-03 | 任意流 replay 两次哈希一致 |
 
-覆盖率门槛写进 CI：`--cov-fail-under=90`，且 `machine/` 与 `store/` 单独门槛 95%。
+覆盖率门槛写进 CI：`--cov-fail-under=95`。
 
 ---
 

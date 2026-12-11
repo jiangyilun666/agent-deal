@@ -139,6 +139,11 @@ signed deny is rejected.
 
 ### 4.1 Cross-component JSON Schemas
 
+The canonical, language-agnostic copies live in [`spec/`](spec/): JSON Schema
+files plus `spec/conformance-tests/` input/expected-output vectors. The inline
+schemas below are explanatory; `spec/` is the versioned contract for non-Python
+implementations.
+
 These two schemas are the official producer/consumer contract:
 
 | Schema | Producer | Consumers |

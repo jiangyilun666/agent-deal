@@ -1,0 +1,60 @@
+{
+  "envelope_cases": [
+    {
+      "expected": {
+        "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "valid": true
+      },
+      "file": "envelope-valid.json"
+    },
+    {
+      "expected": {
+        "reason": "bad_attestation_signature",
+        "valid": false
+      },
+      "file": "envelope-invalid-signature.json"
+    },
+    {
+      "delivery_manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": {
+        "reason": "artifact_digest_mismatch",
+        "valid": false
+      },
+      "file": "envelope-artifact-mismatch.json"
+    }
+  ],
+  "policy_hint_cases": [
+    {
+      "expected": {
+        "network_enabled": false,
+        "read_roots": [
+          "/workspace/config"
+        ],
+        "shell_enabled": false,
+        "valid": true,
+        "write_roots": [
+          "/workspace/out"
+        ]
+      },
+      "file": "policy-hint-valid.json"
+    },
+    {
+      "expected": {
+        "network_enabled": false,
+        "read_roots": [],
+        "shell_enabled": false,
+        "valid": true,
+        "write_roots": []
+      },
+      "file": "policy-hint-denied.json"
+    },
+    {
+      "expected": {
+        "reason": "unsupported version",
+        "valid": false
+      },
+      "file": "policy-hint-invalid.json"
+    }
+  ],
+  "spec_version": "1.0.0"
+}

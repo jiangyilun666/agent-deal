@@ -15,7 +15,15 @@ dispute resolution, with signed, append-only, externally-anchorable events.
 > by a gateway, and `anchor verify` checks local file consistency plus the STH
 > signature — not public-log inclusion.
 
-版本 `2.0.1` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
+版本 `2.1.0` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
+
+## Language-agnostic spec
+
+`spec/` contains the JSON Schemas (`attestation-envelope.schema.json`,
+`policy-hint.schema.json`) and golden `conformance-tests/` cases for
+non-Python implementations. `examples/standalone_attestation_demo.py` shows the
+single-layer path: an external runner emits a spec envelope without importing
+`agent-sandbox`, and `agent-deal` verifies and settles it.
 
 ## Scope: 支付前后，不是支付本身
 
@@ -104,7 +112,7 @@ the event envelope does not change.
 | P5 | 命令引擎：TradeEngine + tick 驱动器 + repair | ✅ |
 | P6 | CLI：argparse 零依赖、JSON envelope、audit/report | ✅ |
 | P7 | demo + 报告 + fixtures + 退出码脚本 | ✅ |
-| P8 | 文档与 2.0.1 | ✅ |
+| P8 | 文档与 2.1.0 | ✅ |
 
 ### 当前进度：领域内核（P1）+ 事件存储（P2）+ 证据与账本（P3）+ 策略（P4）+ 引擎（P5）+ CLI（P6）+ demo（P7）
 
@@ -120,7 +128,7 @@ the event envelope does not change.
 - 策略层把「验证」和「裁决」做成可插拔协议：`VerificationPredicate` / `Arbiter`，注册表按 `(name, version)` 建键；`infrastructure_error` 把「谓词崩溃」和「交付物不合格」分开。
 - 引擎是唯一写入口：守卫 → 谓词/仲裁者 → 契约校验 → `Ledger`（幂等）→ append 事件（内联 `txn_id`）；`tick` 驱动器把超时合成具体命令。
 - CLI（`python -m agent_deal`）是薄壳：所有写命令委托给引擎，`--json` 输出字节稳定的 envelope，`audit` 做链校验 + 证据校验 + 账本对账。
-- `machine/`、`store/`、`evidence/`、`ledger/`、`policies/`、`engine/`、`cli/`、`demo/` 语句 + 分支覆盖率 **100%**（`pytest --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov=agent_deal.observability --cov=agent_deal.security --cov=agent_deal.sanitizer --cov=agent_deal.watcher --cov=agent_deal.crypto --cov=agent_deal.policy --cov=agent_deal.server --cov=agent_deal.async_kernel --cov=agent_deal.snapshot --cov=agent_deal.trust --cov=agent_deal.merkle --cov=agent_deal.net --cov-fail-under=95`）。
+- `machine/`、`store/`、`evidence/`、`ledger/`、`policies/`、`engine/`、`cli/`、`demo/` 全包覆盖率 **96%**（CI 门禁 95%）（`pytest --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov=agent_deal.observability --cov=agent_deal.security --cov=agent_deal.sanitizer --cov=agent_deal.watcher --cov=agent_deal.crypto --cov=agent_deal.policy --cov=agent_deal.server --cov=agent_deal.async_kernel --cov=agent_deal.snapshot --cov=agent_deal.trust --cov=agent_deal.merkle --cov=agent_deal.net --cov-fail-under=95`）。
 
 ## 工业级特性（V2）
 
@@ -508,7 +516,7 @@ agent-deal/
 │   ├── engine/             # TradeEngine、tick、repair
 │   ├── cli/main.py         # argparse 子命令、退出码、JSON envelope
 │   └── demo.py             # 四个 demo 剧本（subprocess 驱动真实 CLI）
-├── tests/                  # 667 例（含 golden 快照）
+├── tests/                  # 934 例（含 golden 快照）
 │   └── golden/             # success/dispute/split/timeout + report markdown
 ├── fixtures/
 │   ├── good_repo/          # 全绿交付物（test_report: 0/5）
@@ -530,7 +538,7 @@ agent-deal/
 
 ## 路线图
 
-`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.0.1`（**已完成，2.0.1**）
+`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.1.0`（**已完成，2.1.0**）
 
 每个阶段以测试组全绿 + 覆盖率为准入门槛，不是一个笼统的"写完了"。
 

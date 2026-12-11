@@ -1,0 +1,13 @@
+{
+  "artifact_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "issued_at": "2024-01-01T00:00:00.000000Z",
+  "issuer_did": "did:key:z6MkehRgf7yJbgaGfYsdoAsKdBPE3dj2CYhowQdcjqSJgvVd",
+  "receipt": {
+    "checks_passed": true,
+    "note": "conformance fixture",
+    "success": true,
+    "verdict": "allow"
+  },
+  "signature": "3d5cb753bd47149b3614a7926a6195eb97d320f15c554f2601bda151214c5e4ff95ea61db66576c20b2ea706750fb3c7e12f1481eb3d88bfe26d63f46f471c0f",
+  "tool": "agent-sandbox"
+}
