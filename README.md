@@ -340,7 +340,7 @@ python web_demo/server.py        # http://127.0.0.1:8080/
 
 后端不是 mock：`/api/run` 真实调用 `agent_contract.parse_contract()` + `match_contracts()`、`agent_supply.audit_skill_dir()`、`agent_sandbox.generate_attestation()` + `sign_attestation()`、`agent_deal.SandboxAttestationPredicate` + `settle()`；前端通过 SSE 显示真实事件与真实的 `MockLedger` 余额。细节见 [web_demo/README.md](web_demo/README.md)。
 
-真实 `curl` 输出（settled；无头环境未截图，这里贴真实事件流）：
+真实 `curl` 输出（settled）：
 
 ```json
 {"kind": "module", "module": "deal", "status": "done", "message": "SETTLED. 12,000 USD released to Agent B.", "data": {"state": "SETTLED", "events": 6, "state_hash": "8779330e87f8d3fc2f884e6b9508349bdf8273d90898ff63d747a10313670ef8"}}
