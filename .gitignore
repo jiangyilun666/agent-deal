@@ -35,3 +35,4 @@ pip-*
 .hypothesis/
 pytest-of-*/
 agent-deal-demo-*/
+ats-web-demo-*/
