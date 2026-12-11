@@ -1,3 +1,23 @@
+## [2.2.0] - 2026-12-11
+
+### Added
+
+- `web_demo/`: a stdlib-only live demo (`http.server`) of the whole stack.
+  - `server.py`: `POST /api/run` really instantiates and matches
+    `agent-contract` contracts, audits the seller source with `agent-supply`,
+    executes it and signs the attestation with `agent-sandbox`, then verifies,
+    settles or refunds with `agent-deal`'s predicate + `MockLedger`.
+    `GET /api/stream` streams the truthful JSON event log over SSE.
+  - `index.html`: dark single-page UI with four component cards, live terminal,
+    wallet/escrow animation and a “malicious code” sabotage switch.
+  - `README.md`: run instructions, API, real curl output and honest limits.
+- The main README’s Demo section now shows the live web demo and the real
+  `curl` JSON from a settled and a refunded cycle.
+
+### Changed
+
+- Version bumped to 2.2.0 (new user-facing feature, no breaking changes).
+
 ## [2.1.3] - 2026-12-11
 
 ### Added
@@ -257,5 +277,5 @@ at [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - 见 [SECURITY.md](SECURITY.md)。
 
-[Unreleased]: https://github.com/jiangyilun666/agent-deal/compare/v2.1.3...HEAD
+[Unreleased]: https://github.com/jiangyilun666/agent-deal/compare/v2.2.0...HEAD
 [0.1.0]: https://github.com/jiangyilun666/agent-deal/tree/0.1.0

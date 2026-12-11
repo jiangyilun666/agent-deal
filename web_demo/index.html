@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATS · Live Trust Cycle</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230ea5e9'/%3E%3Ctext x='32' y='42' font-size='26' font-family='monospace' font-weight='bold' fill='white' text-anchor='middle'%3EATS%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #05060a;
+    --panel: #0b0f16;
+    --panel-2: #0e141d;
+    --border: #1d2632;
+    --border-soft: #141b25;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --dim: #4d5562;
+    --cyan: #38bdf8;
+    --green: #3fb950;
+    --red: #f85149;
+    --amber: #d29922;
+    --violet: #a371f7;
+    --gold: #f2cc60;
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(163, 113, 247, 0.08), transparent 55%),
+      linear-gradient(180deg, #05060a 0%, #070a10 60%, #05060a 100%);
+    color: var(--text);
+    font: 15px/1.55 var(--mono);
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(125, 133, 144, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(125, 133, 144, 0.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at 50% 0%, black 25%, transparent 78%);
+  }
+  .wrap { position: relative; max-width: 1320px; margin: 0 auto; padding: 34px 26px 60px; }
+
+  /* ---------------------------------------------------------------- header */
+  .masthead { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 12px;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1 55%, #a855f7);
+    display: grid; place-items: center;
+    font-weight: 800; letter-spacing: -1px; color: #fff; font-size: 17px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.12) inset, 0 10px 30px rgba(56,189,248,0.25);
+  }
+  .brand h1 { margin: 0; font-size: 19px; letter-spacing: 0.2px; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+  .badge {
+    border: 1px solid var(--border); background: rgba(13,17,23,0.75);
+    color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 11.5px;
+    text-transform: uppercase; letter-spacing: 1.2px; backdrop-filter: blur(6px);
+  }
+  .badge b { color: var(--green); font-weight: 600; }
+
+  /* -------------------------------------------------------------- controls */
+  .controls {
+    margin-top: 26px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(14,20,29,0.92), rgba(9,13,19,0.92));
+    border-radius: 16px; padding: 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+  }
+  .start {
+    appearance: none; border: 0; cursor: pointer;
+    font: 700 16px/1 var(--mono); letter-spacing: 0.3px; color: #04121a;
+    padding: 17px 30px; border-radius: 12px;
+    background: linear-gradient(135deg, #7ee7ff 0%, #38bdf8 45%, #22d3ee 100%);
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.25) inset, 0 12px 34px rgba(56,189,248,0.35);
+    display: inline-flex; align-items: center; gap: 12px;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  }
+  .start:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(255,255,255,0.3) inset, 0 16px 40px rgba(56,189,248,0.5); }
+  .start:active { transform: translateY(0); }
+  .start:disabled { cursor: wait; filter: saturate(0.5) brightness(0.8); }
+  .start .tri { width: 0; height: 0; border-left: 12px solid #04121a; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+  .start.busy .tri { border-left-color: transparent; border: 3px solid #04121a; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  .meta { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .switch { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; cursor: pointer; user-select: none; }
+  .switch input { display: none; }
+  .track { width: 38px; height: 20px; border-radius: 999px; background: #1a2330; border: 1px solid var(--border); position: relative; transition: background 0.2s; }
+  .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #6b7686; transition: transform 0.2s, background 0.2s; }
+  .switch input:checked + .track { background: rgba(248, 81, 73, 0.25); border-color: rgba(248,81,73,0.5); }
+  .switch input:checked + .track::after { transform: translateX(18px); background: var(--red); }
+  .switch code { color: var(--dim); }
+  .status {
+    font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase;
+    border: 1px solid var(--border); color: var(--muted);
+    padding: 8px 14px; border-radius: 999px; min-width: 132px; text-align: center;
+    transition: all 0.25s ease;
+  }
+  .status.running { color: var(--cyan); border-color: rgba(56,189,248,0.5); box-shadow: 0 0 18px rgba(56,189,248,0.2); }
+  .status.settled { color: var(--green); border-color: rgba(63,185,80,0.6); box-shadow: 0 0 22px rgba(63,185,80,0.25); }
+  .status.refunded { color: var(--amber); border-color: rgba(210,153,34,0.6); box-shadow: 0 0 22px rgba(210,153,34,0.2); }
+  .status.error { color: var(--red); border-color: rgba(248,81,73,0.6); }
+
+  /* ----------------------------------------------------------------- cards */
+  .flow { margin-top: 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; position: relative; }
+  .card {
+    position: relative; border: 1px solid var(--border-soft); border-radius: 16px;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    padding: 18px 16px 14px; min-height: 236px;
+    display: flex; flex-direction: column; gap: 10px;
+    transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+    overflow: hidden;
+  }
+  .card::after {
+    content: ""; position: absolute; inset: 0; border-radius: 16px; pointer-events: none;
+    background: radial-gradient(240px 90px at 20% 0%, rgba(56,189,248,0.10), transparent 70%);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .card.running { border-color: rgba(56,189,248,0.55); box-shadow: 0 0 0 1px rgba(56,189,248,0.15), 0 0 34px rgba(56,189,248,0.16); }
+  .card.running::after { opacity: 1; }
+  .card.done { border-color: rgba(63,185,80,0.45); box-shadow: 0 0 30px rgba(63,185,80,0.10); }
+  .card.error { border-color: rgba(248,81,73,0.6); box-shadow: 0 0 34px rgba(248,81,73,0.15); }
+  .card.error::after { opacity: 1; background: radial-gradient(240px 90px at 20% 0%, rgba(248,81,73,0.12), transparent 70%); }
+  .card-head { display: flex; align-items: center; gap: 10px; }
+  .num {
+    font-size: 11px; color: var(--dim); border: 1px solid var(--border);
+    width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center;
+  }
+  .ico { font-size: 19px; filter: saturate(0.7); }
+  .card h3 { margin: 0; font-size: 13.5px; letter-spacing: 0.3px; }
+  .card .pkg { color: var(--dim); font-size: 11px; margin-top: 1px; }
+  .state-dot { margin-left: auto; width: 9px; height: 9px; border-radius: 50%; background: #2a3441; box-shadow: 0 0 0 3px rgba(42,52,65,0.25); transition: all 0.25s; }
+  .card.running .state-dot { background: var(--cyan); box-shadow: 0 0 0 3px rgba(56,189,248,0.18), 0 0 14px var(--cyan); animation: pulse 1.1s ease-in-out infinite; }
+  .card.done .state-dot { background: var(--green); box-shadow: 0 0 0 3px rgba(63,185,80,0.18), 0 0 12px rgba(63,185,80,0.8); }
+  .card.error .state-dot { background: var(--red); box-shadow: 0 0 0 3px rgba(248,81,73,0.18), 0 0 12px rgba(248,81,73,0.8); }
+  .card .desc { color: var(--muted); font-size: 11.5px; line-height: 1.5; min-height: 32px; }
+  .card-log {
+    margin-top: auto; background: #070a0f; border: 1px solid var(--border-soft);
+    border-radius: 9px; padding: 8px 9px; font-size: 10.8px; line-height: 1.55;
+    color: var(--dim); min-height: 74px; max-height: 74px; overflow: hidden;
+  }
+  .card-log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-log b { color: var(--cyan); font-weight: 500; }
+  .card.done .card-log b { color: var(--green); }
+  .card.error .card-log b { color: var(--red); }
+  .check {
+    position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--green); color: #04120a; display: none; place-items: center; font-size: 13px; font-weight: 900;
+    box-shadow: 0 0 16px rgba(63,185,80,0.7);
+  }
+  .card.done .check { display: grid; }
+  .card.error .check { display: grid; background: var(--red); color: #1b0505; box-shadow: 0 0 16px rgba(248,81,73,0.7); }
+
+  /* ---------------------------------------------------------------- money */
+  .money-panel {
+    margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;
+    border: 1px solid var(--border); border-radius: 16px; padding: 16px;
+    background: linear-gradient(180deg, rgba(14,20,29,0.85), rgba(8,11,16,0.85));
+  }
+  .wallet { padding: 4px 8px; }
+  .wallet .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; display: flex; justify-content: space-between; }
+  .wallet .value { font-size: 27px; font-weight: 700; letter-spacing: -0.5px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .wallet .value small { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 6px; letter-spacing: 0.5px; }
+  .wallet .bar { height: 4px; border-radius: 99px; background: #141b25; margin-top: 9px; overflow: hidden; }
+  .wallet .bar i { display: block; height: 100%; width: 0; transition: width 0.5s ease; border-radius: 99px; }
+  .wallet.a .value { color: var(--cyan); } .wallet.a .bar i { background: var(--cyan); }
+  .wallet.e { text-align: center; } .wallet.e .value { color: var(--gold); } .wallet.e .bar i { background: var(--gold); }
+  .wallet.b .value { color: var(--violet); } .wallet.b .bar i { background: var(--violet); }
+  .money-panel .note { grid-column: 1 / -1; color: var(--dim); font-size: 11px; border-top: 1px dashed var(--border-soft); padding-top: 9px; margin-top: 2px; }
+
+  /* -------------------------------------------------------------- terminal */
+  .terminal {
+    margin-top: 16px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    background: #06090e; box-shadow: 0 24px 70px rgba(0,0,0,0.45);
+  }
+  .term-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border-soft); background: #0a0e14; }
+  .light { width: 10px; height: 10px; border-radius: 50%; }
+  .light.r { background: #ff5f57; } .light.y { background: #febc2e; } .light.g { background: #28c840; }
+  .term-head span { color: var(--dim); font-size: 11px; margin-left: 6px; letter-spacing: 0.4px; }
+  .term-body { height: 230px; overflow-y: auto; padding: 12px 14px; font-size: 12px; line-height: 1.7; }
+  .term-body::-webkit-scrollbar { width: 8px; }
+  .term-body::-webkit-scrollbar-thumb { background: #1c2632; border-radius: 8px; }
+  .line { white-space: pre-wrap; word-break: break-word; }
+  .line .ts { color: #39424e; margin-right: 8px; }
+  .line .tag { display: inline-block; min-width: 84px; color: var(--cyan); }
+  .line.supply .tag { color: var(--green); }
+  .line.sandbox .tag { color: var(--gold); }
+  .line.deal .tag { color: var(--violet); }
+  .line.escrow .tag { color: var(--cyan); }
+  .line.money .tag { color: var(--green); }
+  .line.err .tag, .line.err .msg { color: var(--red); }
+  .line .detail { color: #3e4a59; }
+  .line .msg { color: #aeb8c4; }
+
+  /* ---------------------------------------------------------------- footer */
+  .foot { margin-top: 18px; display: flex; justify-content: space-between; gap: 12px; color: var(--dim); font-size: 11px; flex-wrap: wrap; }
+  .foot code { color: #556170; }
+  .banner {
+    margin-top: 16px; padding: 14px 18px; border-radius: 12px; display: none;
+    border: 1px solid var(--border); font-weight: 700; letter-spacing: 0.4px; text-align: center;
+  }
+  .banner.show { display: block; }
+  .banner.ok { color: var(--green); border-color: rgba(63,185,80,0.45); background: rgba(63,185,80,0.07); }
+  .banner.warn { color: var(--amber); border-color: rgba(210,153,34,0.45); background: rgba(210,153,34,0.07); }
+  .banner.bad { color: var(--red); border-color: rgba(248,81,73,0.45); background: rgba(248,81,73,0.07); }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 1080px) {
+    .flow { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 620px) {
+    .flow { grid-template-columns: 1fr; }
+    .money-panel { grid-template-columns: 1fr; }
+    .wallet.e { text-align: left; }
+    .wrap { padding: 22px 16px 46px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="brand">
+      <div class="logo">ATS</div>
+      <div>
+        <h1>Agent Trust Stack · Live Trust Cycle</h1>
+        <p>Agent A hires Agent B. Every step below is a real call into agent-contract, agent-supply, agent-sandbox and agent-deal.</p>
+      </div>
+    </div>
+    <div class="badge">stdlib http.server · <b>REAL</b> components · zero external libs</div>
+  </header>
+
+  <section class="controls">
+    <button id="start" class="start" type="button">
+      <span class="tri"></span>
+      <span id="startLabel">▶️ Start Trust Cycle</span>
+    </button>
+    <div class="meta">
+      <label class="switch" title="Simulate a seller that hides shell execution in its source">
+        <input type="checkbox" id="malicious">
+        <span class="track"></span>
+        <span>Agent B delivers malicious code <code>(sabotage)</code></span>
+      </label>
+      <div id="status" class="status">IDLE</div>
+    </div>
+  </section>
+
+  <section class="flow" id="flow">
+    <article class="card" data-module="contract">
+      <div class="check">✓</div>
+      <div class="card-head">
+        <span class="num">1</span>
+        <span class="ico">🛡️</span>
+        <div><h3>Semantic Check</h3><div class="pkg">agent-contract</div></div>
+        <span class="state-dot"></span>
+      </div>
+      <div class="desc">Parse Agent B's offer and Agent A's requested interface; match on semantic keys.</div>
+      <div class="card-log" id="log-contract"><div>waiting…</div></div>
+    </article>
+
+    <article class="card" data-module="supply">
+      <div class="check">✓</div>
+      <div class="card-head">
+        <span class="num">2</span>
+        <span class="ico">🔒</span>
+        <div><h3>Supply Audit</h3><div class="pkg">agent-supply</div></div>
+        <span class="state-dot"></span>
+      </div>
+      <div class="desc">Static AST audit: does the source only use capabilities the manifest declares?</div>
+      <div class="card-log" id="log-supply"><div>waiting…</div></div>
+    </article>
+
+    <article class="card" data-module="sandbox">
+      <div class="check">✓</div>
+      <div class="card-head">
+        <span class="num">3</span>
+        <span class="ico">📦</span>
+        <div><h3>Sandbox Execute</h3><div class="pkg">agent-sandbox</div></div>
+        <span class="state-dot"></span>
+      </div>
+      <div class="desc">Apply the supply hint, run the code in the logical VFS, sign the attestation.</div>
+      <div class="card-log" id="log-sandbox"><div>waiting…</div></div>
+    </article>
+
+    <article class="card" data-module="deal">
+      <div class="check">✓</div>
+      <div class="card-head">
+        <span class="num">4</span>
+        <span class="ico">⚖️</span>
+        <div><h3>SCITT Escrow</h3><div class="pkg">agent-deal</div></div>
+        <span class="state-dot"></span>
+      </div>
+      <div class="desc">Verify the signed envelope with the sandbox predicate, then release or refund escrow.</div>
+      <div class="card-log" id="log-deal"><div>waiting…</div></div>
+    </article>
+  </section>
+
+  <section class="money-panel">
+    <div class="wallet a">
+      <div class="label"><span>Agent A · buyer</span><span>wallet</span></div>
+      <div class="value"><span id="wallet-buyer">100,000</span><small>USD</small></div>
+      <div class="bar"><i id="bar-buyer"></i></div>
+    </div>
+    <div class="wallet e">
+      <div class="label"><span>Escrow</span><span>MockLedger</span></div>
+      <div class="value"><span id="wallet-escrow">0</span><small>USD</small></div>
+      <div class="bar"><i id="bar-escrow"></i></div>
+    </div>
+    <div class="wallet b">
+      <div class="label"><span>Agent B · seller</span><span>wallet</span></div>
+      <div class="value"><span id="wallet-seller">0</span><small>USD</small></div>
+      <div class="bar"><i id="bar-seller"></i></div>
+    </div>
+    <div class="note" id="money-note">Wallets are derived from the real MockLedger counters + the signed event stream.</div>
+  </section>
+
+  <section class="terminal">
+    <div class="term-head">
+      <span class="light r"></span><span class="light y"></span><span class="light g"></span>
+      <span>ats@live — real component log</span>
+    </div>
+    <div class="term-body" id="term"><div class="line"><span class="ts">--:--:--</span><span class="tag">boot</span><span class="msg">Server is stdlib http.server. Press the button; the backend really runs the four packages.</span></div></div>
+  </section>
+
+  <div id="banner" class="banner"></div>
+
+  <footer class="foot">
+    <span>No framework. No CDN. Frontend is one HTML file; backend is <code>http.server</code>.</span>
+    <span>ATS v2.2.0 · Draft Interop Spec v0.1</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var MODULE_LABEL = {
+    contract: "contract",
+    supply: "supply",
+    sandbox: "sandbox",
+    deal: "deal",
+    escrow: "escrow"
+  };
+  var MAX_WALLET = 100000;
+  var es = null;
+  var running = false;
+  var wallet = { buyer: 100000, escrow: 0, seller: 0 };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var startBtn = $("start");
+  var startLabel = $("startLabel");
+  var statusEl = $("status");
+  var banner = $("banner");
+  var term = $("term");
+  var malicious = $("malicious");
+
+  function fmt(n) { return Number(n).toLocaleString("en-US"); }
+
+  function setStatus(text, cls) {
+    statusEl.textContent = text;
+    statusEl.className = "status" + (cls ? " " + cls : "");
+  }
+
+  function resetCards() {
+    ["contract", "supply", "sandbox", "deal"].forEach(function (name) {
+      var card = document.querySelector('.card[data-module="' + name + '"]');
+      card.className = "card";
+      var log = $("log-" + name);
+      log.innerHTML = "<div>waiting…</div>";
+    });
+  }
+
+  function appendCardLog(module, message, detail) {
+    var log = $("log-" + module);
+    if (!log) { return; }
+    var first = log.querySelector("div");
+    if (first && first.textContent === "waiting…") { log.innerHTML = ""; }
+    var line = document.createElement("div");
+    line.innerHTML = "<b>" + escapeHtml(MODULE_LABEL[module] || module) + "</b> " + escapeHtml(message) +
+      (detail ? " <span style='color:#39424e'>" + escapeHtml(detail) + "</span>" : "");
+    log.appendChild(line);
+    while (log.children.length > 6) { log.removeChild(log.firstChild); }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function appendTerm(module, message, cls, detail) {
+    var line = document.createElement("div");
+    line.className = "line " + (cls || "");
+    line.innerHTML =
+      '<span class="ts">' + new Date().toTimeString().slice(0, 8) + "</span>" +
+      '<span class="tag">[' + escapeHtml(MODULE_LABEL[module] || module) + "]</span>" +
+      '<span class="msg">' + escapeHtml(message) + "</span>" +
+      (detail ? ' <span class="detail">' + escapeHtml(detail) + "</span>" : "");
+    term.appendChild(line);
+    term.scrollTop = term.scrollHeight;
+  }
+
+  function detailText(data) {
+    if (!data) { return ""; }
+    var keys = Object.keys(data);
+    if (!keys.length) { return ""; }
+    return keys.map(function (k) {
+      var v = data[k];
+      if (Array.isArray(v)) { v = "[" + v.join(", ") + "]"; }
+      else if (typeof v === "string" && v.length > 34) { v = v.slice(0, 31) + "…"; }
+      return k + "=" + v;
+    }).join("  ");
+  }
+
+  function tweenWallet(target) {
+    var from = { buyer: wallet.buyer, escrow: wallet.escrow, seller: wallet.seller };
+    var started = performance.now();
+    var duration = 450;
+    function frame(now) {
+      var t = Math.min(1, (now - started) / duration);
+      var eased = 1 - Math.pow(1 - t, 3);
+      ["buyer", "escrow", "seller"].forEach(function (key) {
+        var value = Math.round(from[key] + (target[key] - from[key]) * eased);
+        $("wallet-" + key).textContent = fmt(value);
+      });
+      if (t < 1) { requestAnimationFrame(frame); }
+      else {
+        ["buyer", "escrow", "seller"].forEach(function (key) {
+          $("bar-" + key).style.width = Math.max(4, Math.min(100, (target[key] / MAX_WALLET) * 100)) + "%";
+        });
+      }
+    }
+    requestAnimationFrame(frame);
+    wallet = { buyer: target.buyer, escrow: target.escrow, seller: target.seller };
+  }
+
+  function onModule(ev) {
+    var module = ev.module;
+    var card = document.querySelector('.card[data-module="' + module + '"]');
+    if (card) {
+      if (ev.status === "running") { card.className = "card running"; }
+      else if (ev.status === "done") { card.className = "card done"; }
+      else if (ev.status === "error") { card.className = "card error"; card.querySelector(".check").textContent = "✕"; }
+      appendCardLog(module, ev.message, detailText(ev.data));
+    }
+    var cls = ev.status === "error" ? "err" : module;
+    appendTerm(module, ev.message, cls, detailText(ev.data));
+  }
+
+  function onMoney(ev) {
+    tweenWallet(ev.wallet);
+    $("money-note").textContent = ev.note;
+    appendTerm("money", ev.note, "money",
+      "buyer=" + ev.wallet.buyer + " escrow=" + ev.wallet.escrow + " seller=" + ev.wallet.seller);
+  }
+
+  function onDone(ev) {
+    running = false;
+    startBtn.disabled = false;
+    startBtn.classList.remove("busy");
+    startLabel.textContent = "▶️ Start Trust Cycle";
+    if (es) { es.close(); es = null; }
+    if (ev.wallet) { tweenWallet(ev.wallet); }
+    if (ev.status === "settled") {
+      setStatus("SETTLED", "settled");
+      banner.className = "banner ok show";
+      banner.textContent = "✅ TRUST CYCLE COMPLETE — escrow verified and released to Agent B (" + ev.elapsed_ms + " ms of real component work)";
+      appendTerm("deal", "SETTLED in " + ev.elapsed_ms + " ms; real components only.", "deal", "");
+    } else if (ev.status === "refunded") {
+      setStatus("REFUNDED", "refunded");
+      banner.className = "banner warn show";
+      banner.textContent = "↩️ DELIVERY REJECTED — escrow refunded to Agent A. No funds moved to Agent B.";
+      appendTerm("deal", "Refunded to Agent A after rejection.", "err", "");
+    } else {
+      setStatus("ERROR", "error");
+      banner.className = "banner bad show";
+      banner.textContent = "⚠️ CYCLE FAILED — see the real error in the terminal.";
+    }
+  }
+
+  function onFatal(ev) {
+    appendTerm("boot", ev.message, "err", "");
+    setStatus("ERROR", "error");
+    banner.className = "banner bad show";
+    banner.textContent = "⚠️ " + ev.message;
+    running = false;
+    startBtn.disabled = false;
+    startBtn.classList.remove("busy");
+    startLabel.textContent = "▶️ Start Trust Cycle";
+    if (es) { es.close(); es = null; }
+  }
+
+  function handle(ev) {
+    if (!ev || !ev.kind) { return; }
+    if (ev.kind === "module") { onModule(ev); }
+    else if (ev.kind === "money") { onMoney(ev); }
+    else if (ev.kind === "done") { onDone(ev); }
+    else if (ev.kind === "fatal") { onFatal(ev); }
+    else if (ev.kind === "error") { appendTerm("boot", ev.message, "err", ""); }
+  }
+
+  function start() {
+    if (running) { return; }
+    running = true;
+    startBtn.disabled = true;
+    startBtn.classList.add("busy");
+    startLabel.textContent = "Running real components…";
+    setStatus("RUNNING", "running");
+    banner.className = "banner";
+    resetCards();
+    term.innerHTML = "";
+    wallet = { buyer: 100000, escrow: 0, seller: 0 };
+    ["buyer", "escrow", "seller"].forEach(function (k) {
+      $("wallet-" + k).textContent = fmt(wallet[k]);
+      $("bar-" + k).style.width = "0%";
+    });
+    $("money-note").textContent = "Calling POST /api/run…";
+    appendTerm("boot", "POST /api/run {malicious: " + malicious.checked + "}", "boot", "");
+
+    fetch("/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ malicious: malicious.checked })
+    }).then(function (res) {
+      if (!res.ok) { throw new Error("HTTP " + res.status); }
+      return res.json();
+    }).then(function (data) {
+      appendTerm("boot", "run_id=" + data.run_id + " — streaming /api/stream", "boot", "");
+      es = new EventSource(data.stream);
+      es.onmessage = function (msg) {
+        var ev;
+        try { ev = JSON.parse(msg.data); } catch (err) { return; }
+        handle(ev);
+      };
+      es.onerror = function () {
+        if (es) { es.close(); es = null; }
+        if (running) {
+          running = false;
+          startBtn.disabled = false;
+          startBtn.classList.remove("busy");
+          startLabel.textContent = "▶️ Start Trust Cycle";
+          setStatus("ERROR", "error");
+          banner.className = "banner bad show";
+          banner.textContent = "⚠️ stream disconnected before the cycle finished";
+          appendTerm("boot", "SSE stream disconnected", "err", "");
+        }
+      };
+    }).catch(function (err) {
+      running = false;
+      startBtn.disabled = false;
+      startBtn.classList.remove("busy");
+      startLabel.textContent = "▶️ Start Trust Cycle";
+      setStatus("ERROR", "error");
+      banner.className = "banner bad show";
+      banner.textContent = "⚠️ could not start the run: " + err.message;
+      appendTerm("boot", "start failed: " + err.message, "err", "");
+    });
+  }
+
+  startBtn.addEventListener("click", start);
+  fetch("/api/health").then(function (r) { return r.json(); }).then(function (health) {
+    if (!health.components_available) {
+      banner.className = "banner bad show";
+      banner.textContent = "⚠️ backend cannot import the ATS packages: " + health.components_error;
+    }
+  }).catch(function () {});
+})();
+</script>
+</body>
+</html>

@@ -22,7 +22,7 @@ PLACEHOLDER_ERRORS = [
 
 
 def test_version_matches_pyproject() -> None:
-    assert agent_deal.__version__ == "2.1.3"
+    assert agent_deal.__version__ == "2.2.0"
 
 
 def test_every_public_name_is_exported() -> None:

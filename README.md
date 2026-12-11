@@ -17,7 +17,7 @@ dispute resolution, with signed, append-only, externally-anchorable events.
 > by a gateway, and `anchor verify` checks local file consistency plus the STH
 > signature — not public-log inclusion.
 
-版本 `2.1.3` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
+版本 `2.2.0` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
 
 ## Language-agnostic spec（Draft Interop Spec v0.1）
 
@@ -118,7 +118,7 @@ the event envelope does not change.
 | P5 | 命令引擎：TradeEngine + tick 驱动器 + repair | ✅ |
 | P6 | CLI：argparse 零依赖、JSON envelope、audit/report | ✅ |
 | P7 | demo + 报告 + fixtures + 退出码脚本 | ✅ |
-| P8 | 文档与 2.1.3 | ✅ |
+| P8 | 文档与 2.2.0 | ✅ |
 
 ### 当前进度：领域内核（P1）+ 事件存储（P2）+ 证据与账本（P3）+ 策略（P4）+ 引擎（P5）+ CLI（P6）+ demo（P7）
 
@@ -328,8 +328,35 @@ python -m agent_deal demo --scenario timeout
   audit          1 trade(s), 1 healthy, 0 anomalous
 ```
 
-## Full-stack demo and explicit mocks
+## Live web demo（v2.2.0）
 
+纯标准库、零 CDN 的实时演示：Agent A 雇佣 Agent B 生成 sum/mean 代码，四张卡片依次点亮，资金在真实 `MockLedger` 里锁定 → 验证 → 放款（或退款）。
+
+```bash
+python web_demo/server.py        # http://127.0.0.1:8080/
+```
+
+![ATS live web demo — a settled cycle](web_demo/screenshot.png)
+
+后端不是 mock：`/api/run` 真实调用 `agent_contract.parse_contract()` + `match_contracts()`、`agent_supply.audit_skill_dir()`、`agent_sandbox.generate_attestation()` + `sign_attestation()`、`agent_deal.SandboxAttestationPredicate` + `settle()`；前端通过 SSE 显示真实事件与真实的 `MockLedger` 余额。细节见 [web_demo/README.md](web_demo/README.md)。
+
+真实 `curl` 输出（settled；无头环境未截图，这里贴真实事件流）：
+
+```json
+{"kind": "module", "module": "deal", "status": "done", "message": "SETTLED. 12,000 USD released to Agent B.", "data": {"state": "SETTLED", "events": 6, "state_hash": "8779330e87f8d3fc2f884e6b9508349bdf8273d90898ff63d747a10313670ef8"}}
+{"kind": "money", "note": "Escrow → Agent B: 12,000 USD", "wallet": {"buyer": 88000, "escrow": 0, "seller": 12000}}
+{"kind": "done", "status": "settled", "trade_id": "trd_web_34974bfc", "wallet": {"buyer": 88000, "escrow": 0, "seller": 12000}, "elapsed_ms": 7280}
+```
+
+打开 “Agent B delivers malicious code” 开关后，`agent-supply` 的 AST 审计失败，supply 卡片变红，`agent-deal.cancel()` 把 12,000 USD 退回 A：
+
+```json
+{"kind": "module", "module": "supply", "status": "error", "message": "AST audit failed: ast-shell-execution: source uses shell execution but manifest declares shell_execution=false: import subprocess in sum.py:2"}
+{"kind": "money", "note": "Refunded 12,000 USD to Agent A (supply rejected the delivery)", "wallet": {"buyer": 100000, "escrow": 0, "seller": 0}}
+{"kind": "done", "status": "refunded", "trade_id": "trd_web_7a230a48", "wallet": {"buyer": 100000, "escrow": 0, "seller": 0}, "elapsed_ms": 3328}
+```
+
+## Full-stack demo and explicit mocks
 `examples/run_full_stack_demo.py` exercises the real library path
 (`agent-contract` → `agent-sandbox` receipt → `agent-supply` signature →
 `agent-deal` predicate → settlement), but it is still a **demo**, not a
@@ -507,6 +534,7 @@ agent-deal/
 ├── pyproject.toml          # hatchling，零运行时依赖
 ├── DESIGN.md               # 设计文档（评审稿）
 ├── SECURITY.md             # 安全模型与已知限制
+├── reproduce.sh / reproduce.bat / REPRODUCE.md  # 一键复验
 ├── src/agent_deal/
 │   ├── errors.py           # 异常层级
 │   ├── clock.py            # Clock / SystemClock / FakeClock
@@ -529,7 +557,13 @@ agent-deal/
 │   └── bad_repo/           # 2 个真实失败用例（test_report: 2/5）
 ├── examples/
 │   ├── demo.py             # 薄包装：python examples/demo.py
+│   ├── run_full_stack_demo.py        # 四组件全链路（真实调用）
+│   ├── standalone_attestation_demo.py# 只按 spec 出信封，不 import sandbox
 │   └── expected_hashes.json# fixtures 的真实 sha256，demo 断言用
+├── web_demo/
+│   ├── server.py           # stdlib http.server + 真实组件调用 + SSE
+│   ├── index.html          # 暗色 UI、四卡片、资金动画
+│   └── README.md           # 运行方式与 API
 └── scripts/
     └── check_exit_codes.sh # 真实 CLI 断言 7 个退出码（1 不适用）
 ```
@@ -544,7 +578,7 @@ agent-deal/
 
 ## 路线图
 
-`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.1.3`（**已完成，2.1.3**）
+`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.2.0`（**已完成，2.2.0**）
 
 每个阶段以测试组全绿 + 覆盖率为准入门槛，不是一个笼统的"写完了"。
 
