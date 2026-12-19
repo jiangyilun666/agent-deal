@@ -1,6 +1,6 @@
 # Known Issues
 
-**Current state: 2.0.x.** This is not a bug tracker — it is an honest list of
+**Current state: 1.0.0.** This is not a bug tracker — it is an honest list of
 limits that still apply to the code on `main`. Old progress notes and
 already-fixed entries have been removed; everything below was re-verified
 against the current source.
@@ -34,7 +34,7 @@ against the current source.
    Ed25519 签名，即「文件自洽性 + 签名」；它**不**确认「这条根已被公共日志收录」，
    两者不要混淆。
 
-## V2 引入的诚实边界（仍然成立）
+## 其他诚实边界（仍然成立）
 
 6. **DID 只校验标识符**：没有 DID 文档解析器（`did:key` 不校验签名持有，`did:web` 不拉取 HTTPS 文档）。
 7. **OTLP 是 JSON 结构**：`resourceSpans` / `scopeSpans` / `spans` 字段对齐 OTel-JSON，但不是 protobuf/gRPC 编码；需要 gRPC 的部署要走 Collector 转换。

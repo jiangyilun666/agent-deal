@@ -1,5 +1,7 @@
 # Agent Settlement & Dispute Receipt Profile (SCITT Profile)
 
+**中文说明：[README.zh-CN.md](README.zh-CN.md)**
+
 > 🚀 **Want to see it in action right now?** Run `./reproduce.sh` (or `reproduce.bat` on Windows) to verify the entire stack with one command — all four test suites, the full-stack demo and the 6 conformance vectors, ending with `✅ ATS STACK IS FULLY REPRODUCIBLE`. Use `--fast` for just the demo + vectors.
 
 > ⚠️ **本项目不是分布式共识网络，而是单节点的、基于 SCITT 的回执与争议状态机参考实现。**
@@ -17,7 +19,7 @@ dispute resolution, with signed, append-only, externally-anchorable events.
 > by a gateway, and `anchor verify` checks local file consistency plus the STH
 > signature — not public-log inclusion.
 
-版本 `2.2.0` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
+版本 `1.0.0` · 状态：**SCITT profile 收窄版**（签名事件 / did:key 身份 / 可锚定快照）
 
 ## Language-agnostic spec（Draft Interop Spec v0.1）
 
@@ -106,21 +108,7 @@ the event envelope does not change.
 | **OpenClaw**（Agent 运行时） | 跑 Agent：调度模型、工具、会话 | 托管交易：验证交付物、裁决争议 | 不运行 Agent，不调 LLM |
 | **区块链托管** | 链上共识 + 智能合约强制执行 | 链下哈希链 + 可插拔裁决者 | 哈希链只*发现*篡改，不等于不可篡改 |
 
-## 现在的实现进度
-
-| 阶段 | 内容 | 状态 |
-|---|---|---|
-| P0 | 包骨架、错误层级、可注入时钟、canonical JSON、哈希链、CI | ✅ |
-| P1 | 领域模型、事件信封、状态机转换表、守卫、纯函数 replay | ✅ 本仓库当前版本 |
-| P2 | SQLite 事件存储、幂等日志、乐观并发、哈希链校验 | ✅ |
-| P3 | 证据存储（CAS）、MockLedger、schema 迁移机制 | ✅ |
-| P4 | 策略层：VerificationPredicate / Arbiter / PolicyRegistry | ✅ |
-| P5 | 命令引擎：TradeEngine + tick 驱动器 + repair | ✅ |
-| P6 | CLI：argparse 零依赖、JSON envelope、audit/report | ✅ |
-| P7 | demo + 报告 + fixtures + 退出码脚本 | ✅ |
-| P8 | 文档与 2.2.0 | ✅ |
-
-### 当前进度：领域内核（P1）+ 事件存储（P2）+ 证据与账本（P3）+ 策略（P4）+ 引擎（P5）+ CLI（P6）+ demo（P7）
+## 核心能力（V1）
 
 纯领域内核，零 I/O，零运行时依赖：
 
@@ -134,11 +122,11 @@ the event envelope does not change.
 - 策略层把「验证」和「裁决」做成可插拔协议：`VerificationPredicate` / `Arbiter`，注册表按 `(name, version)` 建键；`infrastructure_error` 把「谓词崩溃」和「交付物不合格」分开。
 - 引擎是唯一写入口：守卫 → 谓词/仲裁者 → 契约校验 → `Ledger`（幂等）→ append 事件（内联 `txn_id`）；`tick` 驱动器把超时合成具体命令。
 - CLI（`python -m agent_deal`）是薄壳：所有写命令委托给引擎，`--json` 输出字节稳定的 envelope，`audit` 做链校验 + 证据校验 + 账本对账。
-- `machine/`、`store/`、`evidence/`、`ledger/`、`policies/`、`engine/`、`cli/`、`demo/` 全包覆盖率 **96%**（CI 门禁 95%）（`pytest --cov=agent_deal.machine --cov=agent_deal.store --cov=agent_deal.evidence --cov=agent_deal.ledger --cov=agent_deal.policies --cov=agent_deal.engine --cov=agent_deal.cli --cov=agent_deal.demo --cov=agent_deal.observability --cov=agent_deal.security --cov=agent_deal.sanitizer --cov=agent_deal.watcher --cov=agent_deal.crypto --cov=agent_deal.policy --cov=agent_deal.server --cov=agent_deal.async_kernel --cov=agent_deal.snapshot --cov=agent_deal.trust --cov=agent_deal.merkle --cov=agent_deal.net --cov-fail-under=95`）。
+- 覆盖率以 CI 门禁 `--cov-fail-under=95` 为准（本轮未重测具体覆盖率）；对应命令为 `pytest --cov=agent_deal --cov-fail-under=95`。
 
-## 工业级特性（V2）
+## 扩展能力（V1）
 
-V2 在核心状态机之上加了六层能力，全部保持零运行时依赖：
+V1 在核心状态机之上提供六层能力，全部保持零运行时依赖：
 
 ### W3C DID 身份
 - `Actor.did` 是强类型 `DID`，不再是裸字符串；支持 `did:key`（严格校验 base58btc multibase + Ed25519 multicodec `0xed01`）与 `did:web`（小写域名 + 路径段）。
@@ -168,7 +156,7 @@ V2 在核心状态机之上加了六层能力，全部保持零运行时依赖�
 
 > **诚实边界**：DID 只校验标识符（不解析 DID 文档）；OTLP 是 JSON 结构（不是 protobuf/gRPC wire format）；`KeyringProvider` 是 mock，不是硬件信任根；注入扫描是启发式过滤，不是安全边界。详见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
 
-## V3 架构：异步微内核 + 密码学
+## V1 架构：异步微内核 + 密码学
 
 ```mermaid
 flowchart TB
@@ -238,10 +226,10 @@ flowchart TB
 | 消息认证 | `SignedMessage(seq, signature)` + `ReplayGuard` | 篡改即验签失败；旧 seq 断连 |
 | 存活检测 | 长连接 + `ping`/`pong`，15s 无响应判离线 | 半开连接不会假装在线 |
 
-> **We removed the BFT layer.** V7 shipped a 2/3 multisig gate with no validator set --
-> that was pseudo-consensus and it has been deleted. The honest model is single-node
-> event sourcing plus optional external anchoring (Merkle root / STH), which is what the
-> SCITT profile needs.
+> **There is no BFT layer.** A 2/3 multisig gate without a validator set would be
+> pseudo-consensus, so it is deliberately not part of this profile. The honest model is
+> single-node event sourcing plus optional external anchoring (Merkle root / STH), which
+> is what the SCITT profile needs.
 >
 > 外部锚定的导出与离线校验命令见下文[如何独立复验](#如何独立复验)。
 
@@ -328,7 +316,7 @@ python -m agent_deal demo --scenario timeout
   audit          1 trade(s), 1 healthy, 0 anomalous
 ```
 
-## Live web demo（v2.2.0）
+## Live web demo
 
 纯标准库、零 CDN 的实时演示：Agent A 雇佣 Agent B 生成 sum/mean 代码，四张卡片依次点亮，资金在真实 `MockLedger` 里锁定 → 验证 → 放款（或退款）。
 
@@ -452,7 +440,7 @@ markdown 输出 = 摘要表 + 状态时间线 + 账本流水 + 「没有状态�
 `events` 表是**唯一权威数据**：状态一律由它 replay 得出，状态机不接受直接改写状态。
 
 - 账本是**派生视图**：`MockLedger` 是内存态，进程重启即丢；需要时用 `repair_ledger_from_events` 从事件流重建，重建结果必须与真实流水逐字段一致（`audit` 每次都会这么做）。
-- CLI 每个命令独立进程，因此 `_build` 在跑命令前先 `repair_ledger_from_events` 把账本从事件流重建——这是 P5「Ledger 先写」决定的直接后果。
+- CLI 每个命令独立进程，因此 `_build` 在跑命令前先 `repair_ledger_from_events` 把账本从事件流重建——这是「Ledger 先写」设计的直接后果。
 - 哈希链只能**发现**篡改（`audit --all` 报 `chain_ok=false`），不能阻止能重写整个库的人。
 
 ### 窗口默认值
@@ -509,7 +497,7 @@ mypy src
 bash scripts/check_exit_codes.sh
 ```
 
-P0 唯一能"跑"的代码是基础设施层，例如：
+最小代码示例（基础设施层）：
 
 ```python
 from datetime import UTC, datetime, timedelta
@@ -550,7 +538,7 @@ agent-deal/
 │   ├── engine/             # TradeEngine、tick、repair
 │   ├── cli/main.py         # argparse 子命令、退出码、JSON envelope
 │   └── demo.py             # 四个 demo 剧本（subprocess 驱动真实 CLI）
-├── tests/                  # 945 例（含 golden 快照；Windows 跳过 2 个 symlink 用例）
+├── tests/                  # 952 passed / 2 skipped（含 golden 快照；Windows 跳过 2 个 symlink 用例）
 │   └── golden/             # success/dispute/split/timeout + report markdown
 ├── fixtures/
 │   ├── good_repo/          # 全绿交付物（test_report: 0/5）
@@ -575,12 +563,6 @@ agent-deal/
 - 哈希链只能**发现**篡改，不能阻止能重写整个 SQLite 文件的人——它不是区块链。
 - `PytestPredicate`（在交付目录里真的跑测试）**默认禁用**，因为它等于执行被交付的代码；开启必须显式 `allow_code_execution=True`。
 - 本项目不处理真实资金，也不提供合规能力。
-
-## 路线图
-
-`P0 骨架 → P1 领域内核 → P2 事件存储 → P3 证据+账本 → P4 策略 → P5 引擎 → P6 CLI → P7 demo+报告 → P8 文档与 2.2.0`（**已完成，2.2.0**）
-
-每个阶段以测试组全绿 + 覆盖率为准入门槛，不是一个笼统的"写完了"。
 
 ## 许可
 
