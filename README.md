@@ -1,5 +1,8 @@
 # Agent Settlement & Dispute Receipt Profile (SCITT Profile)
 
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/jiangyilun666/agent-deal/badge)](https://scorecard.dev/viewer/?uri=github.com/jiangyilun666/agent-deal)
+
+
 **中文说明：[README.zh-CN.md](README.zh-CN.md)**
 
 > 🚀 **Want to see it in action right now?** Run `./reproduce.sh` (or `reproduce.bat` on Windows) to verify the entire stack with one command — all four test suites, the full-stack demo and the 6 conformance vectors, ending with `✅ ATS STACK IS FULLY REPRODUCIBLE`. Use `--fast` for just the demo + vectors.
