@@ -1,0 +1,11 @@
+# gitleaks config — reviewed false positives only.
+# This repo intentionally uses deterministic did:key test/demo identities and golden/pytest
+# fixtures.  Every gitleaks finding reviewed on 2026-12-21 was a `did:key:z6Mk...` value
+# (generic-api-key), not a credential.  Real secrets must never be added to allowlists.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Deterministic did:key test identities and generated pytest/golden artefacts"
+regexes = ['''z6Mk[1-9A-HJ-NP-Za-km-z]{20,}''', '''did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+''']
+paths = ['''pytest-of-.*''']
