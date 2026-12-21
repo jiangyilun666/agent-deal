@@ -36,3 +36,7 @@ pip-*
 pytest-of-*/
 agent-deal-demo-*/
 ats-web-demo-*/
+
+# security scan output / toolchain
+security/out/
+security/.tools/
